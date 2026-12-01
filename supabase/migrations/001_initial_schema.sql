@@ -76,8 +76,13 @@ create policy "organisation admins update organisation" on public.organisations 
 
 drop policy if exists "members read membership" on public.organisation_members;
 create policy "members read membership" on public.organisation_members for select using (public.is_organisation_member(organisation_id));
+create or replace function public.is_organisation_admin(org_id uuid)
+returns boolean language sql stable security definer
+set search_path = public
+as $ select exists(select 1 from public.organisation_members m where m.organisation_id=org_id and m.user_id=auth.uid() and m.role in ('organisation_admin','platform_admin')) $;
+
 drop policy if exists "admins manage membership" on public.organisation_members;
-create policy "admins manage membership" on public.organisation_members for all using (exists(select 1 from public.organisation_members m where m.organisation_id=organisation_id and m.user_id=auth.uid() and m.role in ('organisation_admin','platform_admin'))) with check (exists(select 1 from public.organisation_members m where m.organisation_id=organisation_id and m.user_id=auth.uid() and m.role in ('organisation_admin','platform_admin')));
+create policy "admins manage membership" on public.organisation_members for all using (public.is_organisation_admin(organisation_id)) with check (public.is_organisation_admin(organisation_id));
 
 drop policy if exists "members access organisation profile" on public.organisation_profiles;
 create policy "members access organisation profile" on public.organisation_profiles for all using (public.is_organisation_member(organisation_id)) with check (public.is_organisation_member(organisation_id));
@@ -90,3 +95,16 @@ create policy "members insert audit events" on public.audit_events for insert wi
 -- Organisation creation must be performed in a trusted server-side transaction:
 -- insert organisation, then its creator as organisation_admin, then profile.
 -- Never expose the Supabase service-role key in browser code.
+
+-- Automatically grant the creator organisation_admin membership on organisation creation.
+create or replace function public.add_organisation_creator()
+returns trigger language plpgsql security definer
+set search_path = public
+as $$ begin
+  insert into public.organisation_members(organisation_id,user_id,role)
+  values(new.id,new.created_by,'organisation_admin');
+  return new;
+end $$;
+drop trigger if exists organisation_creator_membership on public.organisations;
+create trigger organisation_creator_membership after insert on public.organisations
+for each row execute function public.add_organisation_creator();
