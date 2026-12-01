@@ -237,6 +237,46 @@ $approve_review$;
 revoke all on function public.approve_applicability_review(uuid) from public;
 grant execute on function public.approve_applicability_review(uuid) to authenticated;
 
+-- Enforce completeness when an in-progress review is submitted.
+create or replace function public.validate_applicability_review_submission()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $validate_submission$
+declare
+  v_incomplete_count integer;
+begin
+  if old.review_status = 'in_progress' and new.review_status = 'pending_approval' then
+    if new.reviewer_id is null or new.reviewed_at is null then
+      raise exception 'A reviewer and review timestamp are required before submission';
+    end if;
+
+    select count(*) into v_incomplete_count
+    from public.regulatory_obligations o
+    left join public.applicability_decisions d
+      on d.review_id = old.id
+     and d.organisation_id = old.organisation_id
+     and d.obligation_id = o.id
+    where d.id is null
+       or d.applicability_status = 'pending_validation'
+       or nullif(trim(d.rationale), '') is null;
+
+    if v_incomplete_count > 0 then
+      raise exception 'Review cannot be submitted: % obligation decisions are missing, pending validation or missing rationale', v_incomplete_count;
+    end if;
+  end if;
+
+  return new;
+end;
+$validate_submission$;
+
+drop trigger if exists validate_applicability_review_submission
+on public.organisation_applicability_reviews;
+create trigger validate_applicability_review_submission
+before update on public.organisation_applicability_reviews
+for each row execute function public.validate_applicability_review_submission();
+
 -- Append-only activity records for review and decision changes.
 create or replace function public.log_applicability_audit_event()
 returns trigger
