@@ -1,3 +1,10 @@
+-- Make the intended authenticated operations explicit; RLS below filters rows.
+grant usage on schema public to authenticated;
+grant select, insert, update on public.organisations to authenticated;
+grant select on public.organisation_members to authenticated;
+grant select, insert, update on public.organisation_profiles to authenticated;
+grant select, insert on public.audit_events to authenticated;
+
 -- AML Europe RegTech: refine organisation profile write permissions.
 -- Members (including AML auditors and read-only reviewers) may read the profile.
 -- Only organisation administrators and designated compliance editors may create or change it.
