@@ -86,13 +86,13 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
         profile_snapshot:{legalName:profile.legalName,country:profile.country,entityType:profile.entityType,sector:profile.sector,activities:profile.activities,customerTypes:profile.customerTypes,products:profile.products,channels:profile.channels,countries:profile.countries,transactions:profile.transactions,volume:profile.volume}
       }).select("id").single();
       if(reviewError)throw reviewError;
-      const rows=obligations.map(o=>({review_id:review.id,organisation_id:organisationId,obligation_id:o.id,applicability_status:"pending_validation",rationale:"",decision_basis:"human_review_required",reviewer_id:userId}));
-      if(rows.length){const {error:insertError}=await supabase.from("applicability_decisions").insert(rows);if(insertError)throw insertError;}
       setReviewId(review.id);
       setReviewStatus("in_progress");
       const next:Record<string,{applicability_status:string;rationale:string}>={};
       obligations.forEach(o=>{next[o.id]={applicability_status:"pending_validation",rationale:""};});
       setDrafts(next);
+      const rows=obligations.map(o=>({review_id:review.id,organisation_id:organisationId,obligation_id:o.id,applicability_status:"pending_validation",rationale:"",decision_basis:"human_review_required",reviewer_id:userId}));
+      if(rows.length){const {error:insertError}=await supabase.from("applicability_decisions").insert(rows);if(insertError)throw insertError;}
     }catch(e){setError(e instanceof Error?e.message:"Could not start applicability review.");}
     finally{setStarting(false);}
   };
