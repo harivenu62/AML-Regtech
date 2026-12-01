@@ -13,6 +13,7 @@ In Supabase Dashboard → SQL Editor, run the migrations in order:
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/002_add_business_sector.sql`
 3. `supabase/migrations/003_harden_profile_permissions.sql`
+4. `supabase/migrations/004_regulatory_library_applicability.sql`
 
 Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
 
@@ -41,6 +42,10 @@ For a hosted build, add the same variables to the hosting provider's environment
 4. Complete the organisation profile and save.
 5. Confirm a row exists in `organisations`, `organisation_members`, `organisation_profiles` and `audit_events`.
 6. Sign in as a different user and verify that they cannot read or modify the first organisation.
+
+## Regulatory library module
+
+Migration 004 adds the EU instrument register, regulatory obligation domains, five article-level AMLR starter entries, and organisation-scoped applicability review/decision tables. The current starter set is limited and is not a complete EU AMLR obligations register. The instrument-level metadata and cited article summaries must be checked periodically. National implementation and entity-specific applicability require separate review.
 
 ## Current limitations
 
