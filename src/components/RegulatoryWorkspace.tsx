@@ -137,7 +137,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
       <div className="reg-notice"><b>Source and status discipline</b><span>Adopted legislation is separated from draft technical standards, consultations and guidance. A source-verified instrument does not automatically mean every downstream obligation or entity-specific application has been validated.</span></div>
       {loading?<p className="reg-muted">Loading regulatory instruments…</p>:instruments.map(item=><article className="reg-card" key={item.code}>
-        <div className="reg-card-top"><div><span className="reg-code">{item.code}</span><h3>{item.short_name}</h3></div><span className="reg-status verified">Source verified</span></div>
+        <div className="reg-card-top"><div><span className="reg-code">{item.code}</span><h3>{item.short_name}</h3></div><span className={item.validation_status==="source_verified"?"reg-status verified":"reg-status"}>{item.validation_status.replace(/_/g," ")}</span></div>
         <p className="reg-title">{item.official_title}</p><div className="reg-facts">
           <div><small>Legal status</small><b>{instrumentStatus(item.legal_status)}</b></div>
           <div><small>General application</small><b>{item.general_application_date||"Not recorded"}</b></div>
@@ -152,7 +152,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       <div className="reg-notice"><b>Coverage limitation</b><span>The domain catalogue is broader than the currently mapped legal entries. Domains still awaiting article mapping are labels from the project specification, not confirmed standalone legal obligations.</span></div>
       <div className="reg-filters"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search article, title or requirement…"/><select value={domainFilter} onChange={e=>setDomainFilter(e.target.value)}><option value="all">All domains</option>{domains.map(d=><option key={d.code} value={d.code}>{d.title}</option>)}</select></div>
       {loading?<p className="reg-muted">Loading obligations…</p>:filtered.map(o=><article className="reg-card" key={o.id}>
-        <div className="reg-card-top"><div><span className="reg-code">{o.obligation_code} · {o.article_reference}</span><h3>{o.title}</h3></div><span className="reg-status verified">Source verified</span></div>
+        <div className="reg-card-top"><div><span className="reg-code">{o.obligation_code} · {o.article_reference}</span><h3>{o.title}</h3></div><span className={o.validation_status==="source_verified"?"reg-status verified":"reg-status"}>{o.validation_status.replace(/_/g," ")}</span></div>
         <p>{o.requirement_summary}</p><div className="reg-domain">{domains.find(d=>d.code===o.domain_code)?.title||o.domain_code}</div>
         {o.applicability_note&&<p className="reg-note">{o.applicability_note}</p>}
         <a href={o.source_url} target="_blank" rel="noreferrer">Read official legislation ↗</a>
