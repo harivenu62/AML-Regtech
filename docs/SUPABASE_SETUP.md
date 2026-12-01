@@ -45,7 +45,7 @@ For a hosted build, add the same variables to the hosting provider's environment
 
 ## Regulatory library module
 
-Migration 004 adds the EU instrument register, regulatory obligation domains, five article-level AMLR starter entries, and organisation-scoped applicability review/decision tables. The current starter set is limited and is not a complete EU AMLR obligations register. The instrument-level metadata and cited article summaries must be checked periodically. National implementation and entity-specific applicability require separate review.
+Migration 004 adds the EU instrument register, regulatory obligation domains, five article-level AMLR starter entries, and organisation-scoped applicability review/decision tables. It also adds audit-event triggers and a separate approval function. An applicability reviewer can submit a completed review for approval; a different user with the organisation_admin, cco or platform_admin role must approve it. The database prevents a reviewer from approving their own review and prevents decision edits after submission. The current starter set is limited and is not a complete EU AMLR obligations register. The instrument-level metadata and cited article summaries must be checked periodically. National implementation and entity-specific applicability require separate review.
 
 ## Current limitations
 
