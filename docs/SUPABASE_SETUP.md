@@ -12,6 +12,7 @@ In Supabase Dashboard → SQL Editor, run the migrations in order:
 
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/002_add_business_sector.sql`
+3. `supabase/migrations/003_harden_profile_permissions.sql` (apply after it is added to the repository)
 
 Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
 
