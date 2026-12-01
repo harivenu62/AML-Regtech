@@ -69,13 +69,18 @@ create table if not exists public.organisation_applicability_reviews (
   approved_at timestamptz,
   notes text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, organisation_id)
 );
 
 create table if not exists public.applicability_decisions (
   id uuid primary key default gen_random_uuid(),
-  review_id uuid not null references public.organisation_applicability_reviews(id) on delete cascade,
+  review_id uuid not null,
   organisation_id uuid not null references public.organisations(id) on delete cascade,
+  constraint applicability_decision_review_org_fk
+    foreign key (review_id, organisation_id)
+    references public.organisation_applicability_reviews(id, organisation_id)
+    on delete cascade,
   obligation_id uuid not null references public.regulatory_obligations(id) on delete restrict,
   applicability_status text not null default 'pending_validation'
     check (applicability_status in ('applicable','potentially_applicable','not_applicable','pending_validation')),
