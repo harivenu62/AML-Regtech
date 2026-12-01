@@ -6,12 +6,16 @@ A compliance management platform focused on EU AMLR 2027 readiness and ongoing A
 
 This repository (`harivenu62/AML-Regtech`) is the sole development repository. The application is independent of the previous AML Europe informational website.
 
-## Current scaffold
+## Current implementation
 
 - React + TypeScript + Vite frontend
-- Responsive enterprise compliance dashboard shell
-- Initial navigation for regulatory intelligence, obligations, country compliance, assessments, remediation, evidence, audit and reporting
-- Regulatory validation notice and AMLR 2027 readiness context
+- Responsive enterprise compliance dashboard
+- Four-step organisation onboarding wizard
+- Entity, country, legal type, sector, regulator, licence, activity, products, customers, channels and operating-country fields
+- Profile review and basic required-field validation
+- Browser-local profile persistence for prototype use
+- EU-27 reference list, explicitly marked pending regulatory validation
+- Initial PostgreSQL schema and organisation-level row-level security (RLS) migration for Supabase
 
 ## Run locally
 
@@ -20,25 +24,30 @@ npm install
 npm run dev
 ```
 
-Build for production:
+Production build:
 
 ```bash
 npm run build
 ```
 
-## Planned implementation sequence
+## Database foundation
 
-1. Authentication, organisation workspace and onboarding
-2. EU country and regulatory obligations data model with source/validation metadata
-3. Applicability engine and assessment workflows
-4. Compliance scoring, evidence and remediation
-5. Risk assessment, regulatory change, audit and policy modules
-6. AI assistant with retrieval from verified sources, reports and security testing
+The initial migration is at `supabase/migrations/001_initial_schema.sql`.
+
+Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
+
+**Do not put a Supabase service-role key in frontend code.** The current onboarding wizard saves to this browser's local storage only. It is a prototype workflow and must not be used to store customer personal data or confidential AML evidence.
+
+## Next implementation phases
+
+1. Connect Supabase Auth and server-side organisation creation/profile persistence.
+2. Add verified regulatory obligations and applicability rules with official-source citations and validation metadata.
+3. Build gap assessment, transparent scoring, evidence and remediation.
+4. Build risk assessment, regulatory change, audit and policy modules.
+5. Add source-grounded AI assistance, exports, security testing and production deployment.
 
 ## Regulatory integrity
 
 Do not invent legal obligations, article references or monitoring activity. Regulatory content must include authoritative sources and validation status. Unverified items must be labelled **Pending Regulatory Validation**. Compliance scores are management tools, not legal certification.
-
-## Legal reference
 
 Regulation (EU) 2024/1624 is generally applicable from 10 July 2027, subject to applicable exceptions and transitional provisions. Verify requirements against official sources including EUR-Lex and AMLA before production use.
