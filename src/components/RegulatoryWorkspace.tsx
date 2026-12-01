@@ -23,6 +23,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   const [reviewId,setReviewId]=useState<string|null>(null);
+  const [reviewStatus,setReviewStatus]=useState<string|null>(null);
   const [drafts,setDrafts]=useState<Record<string,{applicability_status:string;rationale:string}>>({});
   const [saving,setSaving]=useState<string|null>(null);
   const [starting,setStarting]=useState(false);
@@ -57,8 +58,9 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       const {data,error:reviewError}=await supabase.from("organisation_applicability_reviews").select("*").eq("organisation_id",organisationId).order("created_at",{ascending:false}).limit(1).maybeSingle();
       if(!alive)return;
       if(reviewError){setError(reviewError.message);return;}
-      if(!data){setReviewId(null);setDrafts({});return;}
+      if(!data){setReviewId(null);setReviewStatus(null);setDrafts({});return;}
       setReviewId(data.id);
+      setReviewStatus(data.review_status);
       const {data:decisionRows,error:decisionError}=await supabase.from("applicability_decisions").select("*").eq("review_id",data.id);
       if(!alive)return;
       if(decisionError){setError(decisionError.message);return;}
@@ -87,6 +89,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       const rows=obligations.map(o=>({review_id:review.id,organisation_id:organisationId,obligation_id:o.id,applicability_status:"pending_validation",rationale:"",decision_basis:"human_review_required",reviewer_id:userId}));
       if(rows.length){const {error:insertError}=await supabase.from("applicability_decisions").insert(rows);if(insertError)throw insertError;}
       setReviewId(review.id);
+      setReviewStatus("in_progress");
       const next:Record<string,{applicability_status:string;rationale:string}>={};
       obligations.forEach(o=>{next[o.id]={applicability_status:"pending_validation",rationale:""};});
       setDrafts(next);
@@ -119,11 +122,12 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   const submitReview=async()=>{
     if(!supabase||!reviewId||!userId)return;
     const incomplete=obligations.filter(o=>(drafts[o.id]?.applicability_status||"pending_validation")==="pending_validation");
-    if(incomplete.length){setError("Resolve or explicitly keep pending all obligation decisions before submitting for approval. Pending validation decisions must be escalated and cannot be treated as confirmed.");return;}
+    if(incomplete.length){setError("Resolve every Pending validation decision before submission. Unresolved items must remain pending and be escalated separately; they are not confirmed or excluded.");return;}
     if(Object.values(drafts).some(d=>!d.rationale.trim())){setError("Each decision needs a documented rationale.");return;}
     setSubmitBusy(true);setError("");
     const {error}=await supabase.from("organisation_applicability_reviews").update({review_status:"pending_approval",reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",reviewId);
     if(error)setError(error.message);
+    else setReviewStatus("pending_approval");
     setSubmitBusy(false);
   };
 
@@ -156,18 +160,18 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       <h3 className="reg-subheading">Control domain catalogue</h3>
       <div className="reg-domain-grid">{domains.map(d=><div className="reg-domain-card" key={d.code}><b>{d.title}</b><span>{d.validation_status.replace(/_/g," ")}</span></div>)}</div>
     </>:<>
-      <div className="reg-heading"><div><h2>Organisation applicability review</h2><p>Record a reasoned human decision for each mapped AMLR obligation. The system does not infer legal scope from sector labels alone.</p></div><span className="reg-count">{reviewId?"Review in progress":"Not started"}</span></div>
+      <div className="reg-heading"><div><h2>Organisation applicability review</h2><p>Record a reasoned human decision for each mapped AMLR obligation. The system does not infer legal scope from sector labels alone.</p></div><span className="reg-count">{reviewId?(reviewStatus||"Review in progress").replace(/_/g," "):"Not started"}</span></div>
       {!organisationId?<div className="reg-empty"><b>Organisation profile required</b><p>Complete and save the organisation profile before assessing applicability.</p><button className="primary" onClick={onOpenProfile}>Open organisation profile</button></div>:
       !reviewId?<div className="reg-empty"><b>Start an applicability review</b><p>The review will capture the current organisation profile and create a pending decision record for each verified article-level obligation.</p><button className="primary" disabled={starting||!obligations.length} onClick={startReview}>{starting?"Creating review…":"Start applicability review"}</button></div>:
       <>
-        <div className="reg-notice"><b>Decision rules</b><span>Use Applicable, Potentially applicable, Not applicable or Pending validation. Every confirmed or excluded decision requires a rationale. Not applicable decisions must explain the scope basis. Pending decisions are not treated as compliant or excluded.</span></div>
+        <div className="reg-notice"><b>Decision rules</b><span>Use Applicable, Potentially applicable, Not applicable or Pending validation. Every confirmed or excluded decision requires a rationale. Not applicable decisions must explain the scope basis. Pending decisions are not treated as compliant or excluded. Once submitted for approval, this review becomes read-only for the reviewer.</span></div>
         {obligations.map(o=>{const d=drafts[o.id]||{applicability_status:"pending_validation",rationale:""};return <article className="reg-card" key={o.id}>
           <div className="reg-card-top"><div><span className="reg-code">{o.obligation_code} · {o.article_reference}</span><h3>{o.title}</h3></div><span className="reg-status">{statusLabels[d.applicability_status]}</span></div>
           <p>{o.requirement_summary}</p>
-          <div className="decision-controls"><label><span>Applicability decision</span><select value={d.applicability_status} onChange={e=>setDraft(o.id,"applicability_status",e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label><span>Rationale / supporting profile facts</span><textarea rows={3} value={d.rationale} onChange={e=>setDraft(o.id,"rationale",e.target.value)} placeholder="Explain the scope decision and facts relied upon…"/></label></div>
-          <div className="decision-footer"><a href={o.source_url} target="_blank" rel="noreferrer">Official article source ↗</a><button className="secondary" disabled={saving===o.id} onClick={()=>saveDecision(o)}>{saving===o.id?"Saving…":"Save decision"}</button></div>
+          <div className="decision-controls"><label><span>Applicability decision</span><select value={d.applicability_status} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"applicability_status",e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label><span>Rationale / supporting profile facts</span><textarea rows={3} value={d.rationale} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"rationale",e.target.value)} placeholder="Explain the scope decision and facts relied upon…"/></label></div>
+          <div className="decision-footer"><a href={o.source_url} target="_blank" rel="noreferrer">Official article source ↗</a><button className="secondary" disabled={saving===o.id||reviewStatus!=="in_progress"} onClick={()=>saveDecision(o)}>{saving===o.id?"Saving…":"Save decision"}</button></div>
         </article>})}
-        <div className="review-submit"><button className="primary" disabled={submitBusy} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>Pending decisions cannot be submitted as confirmed applicability.</span></div>
+        <div className="review-submit"><button className="primary" disabled={submitBusy||reviewStatus!=="in_progress"} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>{reviewStatus==="pending_approval"?"Submitted and awaiting approver review.":reviewStatus!=="in_progress"?"This review is read-only.":"Pending decisions cannot be submitted as confirmed applicability."}</span></div>
       </>}
     </>}
     {error&&<div className="form-error">{error}</div>}
