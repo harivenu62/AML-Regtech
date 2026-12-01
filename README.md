@@ -14,7 +14,7 @@ This repository (`harivenu62/AML-Regtech`) is the sole development repository. T
 - Entity, country, legal type, sector, regulator, licence, activity, products, customers, channels and operating-country fields
 - Profile review and basic required-field validation
 - Supabase email authentication and persistent organisation profile integration (requires project configuration)
-- Browser-local profile storage is no longer used for organisation profile persistence
+- Profile persistence is implemented through Supabase PostgREST with the signed-in user's session and RLS
 - EU-27 reference list, explicitly marked pending regulatory validation
 - Initial PostgreSQL schema and organisation-level row-level security (RLS) migrations for Supabase
 - Supabase setup guide at `docs/SUPABASE_SETUP.md`
@@ -39,11 +39,11 @@ The initial migration is at `supabase/migrations/001_initial_schema.sql`.
 
 Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
 
-**Do not put a Supabase service-role key in frontend code.** The current onboarding wizard saves to this browser's local storage only. It is a prototype workflow and must not be used to store customer personal data or confidential AML evidence.
+**Do not put a Supabase service-role key in frontend code.** The onboarding wizard is connected to Supabase for profile persistence, but it has not yet been integration-tested in the owner's project. Do not enter customer personal data or confidential AML evidence until the production security review is complete.
 
 ## Next implementation phases
 
-1. Connect Supabase Auth and server-side organisation creation/profile persistence.
+1. Complete Supabase Auth configuration and integration testing; implement server-side organisation workflows where required.
 2. Add verified regulatory obligations and applicability rules with official-source citations and validation metadata.
 3. Build gap assessment, transparent scoring, evidence and remediation.
 4. Build risk assessment, regulatory change, audit and policy modules.
