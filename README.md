@@ -35,6 +35,19 @@ Production build:
 npm run build
 ```
 
+## Vercel deployment
+
+The project is configured for Vercel with `vercel.json`. The connected `main` branch is intended to produce the Production deployment; pushes to other branches produce Preview deployments according to the Vercel Git integration.
+
+In the Vercel project settings, configure these variables for Production and Preview:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY` (use the Supabase publishable key or legacy public anon key)
+
+After changing environment variables, trigger a new deployment. Do not add a Supabase service-role key or database password to frontend environment variables.
+
+See [Vercel deployment instructions](docs/VERCEL_DEPLOYMENT.md).
+
 ## Database foundation
 
 Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, and `004_regulatory_library_applicability.sql`.
