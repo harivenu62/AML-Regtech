@@ -79,15 +79,14 @@ create policy "members read membership" on public.organisation_members for selec
 create or replace function public.is_organisation_admin(org_id uuid)
 returns boolean language sql stable security definer
 set search_path = public
-as $
+as $function$
   select exists(
     select 1 from public.organisation_members m
     where m.organisation_id = org_id
       and m.user_id = auth.uid()
       and m.role in ('organisation_admin', 'platform_admin')
   );
-$;
-
+$function$;
 drop policy if exists "admins manage membership" on public.organisation_members;
 create policy "admins manage membership" on public.organisation_members for all using (public.is_organisation_admin(organisation_id)) with check (public.is_organisation_admin(organisation_id));
 
