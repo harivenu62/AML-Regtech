@@ -127,7 +127,13 @@ for insert to authenticated with check (public.is_organisation_profile_editor(or
 drop policy if exists "editors update applicability reviews" on public.organisation_applicability_reviews;
 create policy "editors update applicability reviews" on public.organisation_applicability_reviews
 for update to authenticated using (public.is_organisation_profile_editor(organisation_id))
-with check (public.is_organisation_profile_editor(organisation_id));
+with check (
+  public.is_organisation_profile_editor(organisation_id)
+  and (reviewer_id is null or reviewer_id = auth.uid())
+  and approved_by is null
+  and approved_at is null
+  and review_status <> 'approved'
+);
 
 drop policy if exists "members read applicability decisions" on public.applicability_decisions;
 create policy "members read applicability decisions" on public.applicability_decisions
@@ -137,16 +143,19 @@ create policy "editors create applicability decisions" on public.applicability_d
 for insert to authenticated with check (
   public.is_organisation_profile_editor(organisation_id)
   and (reviewer_id is null or reviewer_id=auth.uid())
-  and exists (
-    select 1 from public.organisation_applicability_reviews r
-    where r.id=review_id and r.organisation_id=applicability_decisions.organisation_id
-  )
+  and approved_by is null
+  and approved_at is null
 );
 drop policy if exists "editors update applicability decisions" on public.applicability_decisions;
 create policy "editors update applicability decisions" on public.applicability_decisions
-for update to authenticated using (public.is_organisation_profile_editor(organisation_id))
-with check (public.is_organisation_profile_editor(organisation_id));
-
+for update to authenticated
+using (public.is_organisation_profile_editor(organisation_id))
+with check (
+  public.is_organisation_profile_editor(organisation_id)
+  and (reviewer_id is null or reviewer_id=auth.uid())
+  and approved_by is null
+  and approved_at is null
+);
 
 -- Append-only activity records for review and decision changes.
 create or replace function public.log_applicability_audit_event()
