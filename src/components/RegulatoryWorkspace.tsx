@@ -110,7 +110,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       review_id:reviewId,organisation_id:organisationId,obligation_id:obligation.id,
       applicability_status:draft.applicability_status,rationale:draft.rationale.trim()||null,
       decision_basis:draft.applicability_status==="pending_validation"?"human_review_required":"manual_assessment",
-      reviewer_id:userId,reviewed_at:reviewed
+      reviewer_id:userId,reviewed_at:reviewed,updated_at:new Date().toISOString()
     },{onConflict:"review_id,obligation_id"});
     if(error)setError(error.message);
     setSaving(null);
