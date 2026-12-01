@@ -126,13 +126,17 @@ create policy "editors create applicability reviews" on public.organisation_appl
 for insert to authenticated with check (public.is_organisation_profile_editor(organisation_id) and (reviewer_id is null or reviewer_id=auth.uid()));
 drop policy if exists "editors update applicability reviews" on public.organisation_applicability_reviews;
 create policy "editors update applicability reviews" on public.organisation_applicability_reviews
-for update to authenticated using (public.is_organisation_profile_editor(organisation_id))
+for update to authenticated
+using (
+  public.is_organisation_profile_editor(organisation_id)
+  and review_status = 'in_progress'
+)
 with check (
   public.is_organisation_profile_editor(organisation_id)
   and (reviewer_id is null or reviewer_id = auth.uid())
   and approved_by is null
   and approved_at is null
-  and review_status <> 'approved'
+  and review_status in ('in_progress','pending_approval')
 );
 
 drop policy if exists "members read applicability decisions" on public.applicability_decisions;
