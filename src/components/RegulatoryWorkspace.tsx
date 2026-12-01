@@ -127,7 +127,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
     setSubmitBusy(false);
   };
 
-  const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replaceAll("_"," ");
+  const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replace(/_/g," ");
   return <div className="reg-workspace">
     {active==="Regulatory Intelligence"?<>
       <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
@@ -154,7 +154,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
         <a href={o.source_url} target="_blank" rel="noreferrer">Read official legislation ↗</a>
       </article>)}
       <h3 className="reg-subheading">Control domain catalogue</h3>
-      <div className="reg-domain-grid">{domains.map(d=><div className="reg-domain-card" key={d.code}><b>{d.title}</b><span>{d.validation_status.replaceAll("_"," ")}</span></div>)}</div>
+      <div className="reg-domain-grid">{domains.map(d=><div className="reg-domain-card" key={d.code}><b>{d.title}</b><span>{d.validation_status.replace(/_/g," ")}</span></div>)}</div>
     </>:<>
       <div className="reg-heading"><div><h2>Organisation applicability review</h2><p>Record a reasoned human decision for each mapped AMLR obligation. The system does not infer legal scope from sector labels alone.</p></div><span className="reg-count">{reviewId?"Review in progress":"Not started"}</span></div>
       {!organisationId?<div className="reg-empty"><b>Organisation profile required</b><p>Complete and save the organisation profile before assessing applicability.</p><button className="primary" onClick={onOpenProfile}>Open organisation profile</button></div>:
