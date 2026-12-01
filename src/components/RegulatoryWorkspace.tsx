@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
+
+type RegulatoryWorkspaceProps = {
+  active: string;
+  organisationId: string | null;
+  profile: any;
+  userId: string | undefined;
+  onOpenProfile: () => void;
+};
+
+const statusLabels: Record<string,string> = {
+  applicable: "Applicable",
+  potentially_applicable: "Potentially applicable",
+  not_applicable: "Not applicable",
+  pending_validation: "Pending validation"
+};
+
+export default function RegulatoryWorkspace({active,organisationId,profile,userId,onOpenProfile}:RegulatoryWorkspaceProps) {
+  const [obligations,setObligations]=useState<any[]>([]);
+  const [instruments,setInstruments]=useState<any[]>([]);
+  const [domains,setDomains]=useState<any[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const [reviewId,setReviewId]=useState<string|null>(null);
+  const [drafts,setDrafts]=useState<Record<string,{applicability_status:string;rationale:string}>>({});
+  const [saving,setSaving]=useState<string|null>(null);
+  const [starting,setStarting]=useState(false);
+  const [filter,setFilter]=useState("");
+  const [domainFilter,setDomainFilter]=useState("all");
+  const [submitBusy,setSubmitBusy]=useState(false);
+
+  useEffect(()=>{
+    let alive=true;
+    const load=async()=>{
+      if(!supabase||!userId)return;
+      setLoading(true);setError("");
+      const [o,i,d]=await Promise.all([
+        supabase.from("regulatory_obligations").select("*").order("obligation_code"),
+        supabase.from("regulatory_instruments").select("*").order("short_name"),
+        supabase.from("regulatory_obligation_domains").select("*").order("display_order")
+      ]);
+      if(!alive)return;
+      const e=o.error||i.error||d.error;
+      if(e)setError(e.message);
+      else {setObligations(o.data||[]);setInstruments(i.data||[]);setDomains(d.data||[]);}
+      setLoading(false);
+    };
+    void load();
+    return ()=>{alive=false};
+  },[userId]);
+
+  useEffect(()=>{
+    let alive=true;
+    const loadReview=async()=>{
+      if(!supabase||!organisationId||!userId||!obligations.length)return;
+      const {data,error:reviewError}=await supabase.from("organisation_applicability_reviews").select("*").eq("organisation_id",organisationId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+      if(!alive)return;
+      if(reviewError){setError(reviewError.message);return;}
+      if(!data){setReviewId(null);setDrafts({});return;}
+      setReviewId(data.id);
+      const {data:decisionRows,error:decisionError}=await supabase.from("applicability_decisions").select("*").eq("review_id",data.id);
+      if(!alive)return;
+      if(decisionError){setError(decisionError.message);return;}
+      const next:Record<string,{applicability_status:string;rationale:string}>={};
+      (decisionRows||[]).forEach((row:any)=>{next[row.obligation_id]={applicability_status:row.applicability_status,rationale:row.rationale||""};});
+      setDrafts(next);
+    };
+    void loadReview();
+    return ()=>{alive=false};
+  },[organisationId,userId,obligations.length]);
+
+  const filtered=useMemo(()=>obligations.filter(o=>{
+    const text=(o.obligation_code+" "+o.article_reference+" "+o.title+" "+o.requirement_summary).toLowerCase();
+    return text.includes(filter.toLowerCase())&&(domainFilter==="all"||o.domain_code===domainFilter);
+  }),[obligations,filter,domainFilter]);
+
+  const startReview=async()=>{
+    if(!supabase||!organisationId||!userId){setError("Save an organisation profile before starting an applicability review.");return;}
+    setStarting(true);setError("");
+    try{
+      const {data:review,error:reviewError}=await supabase.from("organisation_applicability_reviews").insert({
+        organisation_id:organisationId,review_status:"in_progress",reviewer_id:userId,
+        profile_snapshot:{legalName:profile.legalName,country:profile.country,entityType:profile.entityType,sector:profile.sector,activities:profile.activities,customerTypes:profile.customerTypes,products:profile.products,channels:profile.channels,countries:profile.countries,transactions:profile.transactions,volume:profile.volume}
+      }).select("id").single();
+      if(reviewError)throw reviewError;
+      const rows=obligations.map(o=>({review_id:review.id,organisation_id:organisationId,obligation_id:o.id,applicability_status:"pending_validation",rationale:"",decision_basis:"human_review_required",reviewer_id:userId}));
+      if(rows.length){const {error:insertError}=await supabase.from("applicability_decisions").insert(rows);if(insertError)throw insertError;}
+      setReviewId(review.id);
+      const next:Record<string,{applicability_status:string;rationale:string}>={};
+      obligations.forEach(o=>{next[o.id]={applicability_status:"pending_validation",rationale:""};});
+      setDrafts(next);
+    }catch(e){setError(e instanceof Error?e.message:"Could not start applicability review.");}
+    finally{setStarting(false);}
+  };
+
+  const setDraft=(id:string,key:"applicability_status"|"rationale",value:string)=>{
+    setDrafts(prev=>({...prev,[id]:{applicability_status:prev[id]?.applicability_status||"pending_validation",rationale:prev[id]?.rationale||"",[key]:value}}));
+  };
+
+  const saveDecision=async(obligation:any)=>{
+    if(!supabase||!organisationId||!reviewId||!userId)return;
+    const draft=drafts[obligation.id]||{applicability_status:"pending_validation",rationale:""};
+    if(draft.applicability_status!=="pending_validation"&&!draft.rationale.trim()){
+      setError("Add a rationale before saving an applicability decision other than Pending validation.");return;
+    }
+    setSaving(obligation.id);setError("");
+    const reviewed=draft.applicability_status==="pending_validation"?null:new Date().toISOString();
+    const {error}=await supabase.from("applicability_decisions").upsert({
+      review_id:reviewId,organisation_id:organisationId,obligation_id:obligation.id,
+      applicability_status:draft.applicability_status,rationale:draft.rationale.trim()||null,
+      decision_basis:draft.applicability_status==="pending_validation"?"human_review_required":"manual_assessment",
+      reviewer_id:userId,reviewed_at:reviewed
+    },{onConflict:"review_id,obligation_id"});
+    if(error)setError(error.message);
+    setSaving(null);
+  };
+
+  const submitReview=async()=>{
+    if(!supabase||!reviewId||!userId)return;
+    const incomplete=obligations.filter(o=>(drafts[o.id]?.applicability_status||"pending_validation")==="pending_validation");
+    if(incomplete.length){setError("Resolve or explicitly keep pending all obligation decisions before submitting for approval. Pending validation decisions must be escalated and cannot be treated as confirmed.");return;}
+    if(Object.values(drafts).some(d=>!d.rationale.trim())){setError("Each decision needs a documented rationale.");return;}
+    setSubmitBusy(true);setError("");
+    const {error}=await supabase.from("organisation_applicability_reviews").update({review_status:"pending_approval",reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",reviewId);
+    if(error)setError(error.message);
+    setSubmitBusy(false);
+  };
+
+  const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replaceAll("_"," ");
+  return <div className="reg-workspace">
+    {active==="Regulatory Intelligence"?<>
+      <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
+      <div className="reg-notice"><b>Source and status discipline</b><span>Adopted legislation is separated from draft technical standards, consultations and guidance. A source-verified instrument does not automatically mean every downstream obligation or entity-specific application has been validated.</span></div>
+      {loading?<p className="reg-muted">Loading regulatory instruments…</p>:instruments.map(item=><article className="reg-card" key={item.code}>
+        <div className="reg-card-top"><div><span className="reg-code">{item.code}</span><h3>{item.short_name}</h3></div><span className="reg-status verified">Source verified</span></div>
+        <p className="reg-title">{item.official_title}</p><div className="reg-facts">
+          <div><small>Legal status</small><b>{instrumentStatus(item.legal_status)}</b></div>
+          <div><small>General application</small><b>{item.general_application_date||"Not recorded"}</b></div>
+          <div><small>Transposition deadline</small><b>{item.transposition_deadline||"Not applicable / not recorded"}</b></div>
+        </div>
+        {item.validation_note&&<p className="reg-note">{item.validation_note}</p>}
+        <a href={item.source_url} target="_blank" rel="noreferrer">Open official source ↗</a>
+      </article>)}
+      <div className="reg-notice"><b>AMLA regulatory development tracker</b><span>AMLA's official instruments page was last updated 30 November 2026. It lists consultations, closed consultations and final reports on draft RTS/ITS/Guidelines separately. A final report on draft standards is not itself an adopted Commission instrument.</span><a href="https://www.amla.europa.eu/policy/regulatory-instruments_en" target="_blank" rel="noreferrer">Open AMLA regulatory instruments ↗</a></div>
+    </>:active==="EU AMLR Obligations"?<>
+      <div className="reg-heading"><div><h2>EU AMLR obligations library</h2><p>Starter register with five article-level entries verified against the official AMLR text.</p></div><span className="reg-count">{obligations.length} mapped entries</span></div>
+      <div className="reg-notice"><b>Coverage limitation</b><span>The domain catalogue is broader than the currently mapped legal entries. Domains still awaiting article mapping are labels from the project specification, not confirmed standalone legal obligations.</span></div>
+      <div className="reg-filters"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search article, title or requirement…"/><select value={domainFilter} onChange={e=>setDomainFilter(e.target.value)}><option value="all">All domains</option>{domains.map(d=><option key={d.code} value={d.code}>{d.title}</option>)}</select></div>
+      {loading?<p className="reg-muted">Loading obligations…</p>:filtered.map(o=><article className="reg-card" key={o.id}>
+        <div className="reg-card-top"><div><span className="reg-code">{o.obligation_code} · {o.article_reference}</span><h3>{o.title}</h3></div><span className="reg-status verified">Source verified</span></div>
+        <p>{o.requirement_summary}</p><div className="reg-domain">{domains.find(d=>d.code===o.domain_code)?.title||o.domain_code}</div>
+        {o.applicability_note&&<p className="reg-note">{o.applicability_note}</p>}
+        <a href={o.source_url} target="_blank" rel="noreferrer">Read official legislation ↗</a>
+      </article>)}
+      <h3 className="reg-subheading">Control domain catalogue</h3>
+      <div className="reg-domain-grid">{domains.map(d=><div className="reg-domain-card" key={d.code}><b>{d.title}</b><span>{d.validation_status.replaceAll("_"," ")}</span></div>)}</div>
+    </>:<>
+      <div className="reg-heading"><div><h2>Organisation applicability review</h2><p>Record a reasoned human decision for each mapped AMLR obligation. The system does not infer legal scope from sector labels alone.</p></div><span className="reg-count">{reviewId?"Review in progress":"Not started"}</span></div>
+      {!organisationId?<div className="reg-empty"><b>Organisation profile required</b><p>Complete and save the organisation profile before assessing applicability.</p><button className="primary" onClick={onOpenProfile}>Open organisation profile</button></div>:
+      !reviewId?<div className="reg-empty"><b>Start an applicability review</b><p>The review will capture the current organisation profile and create a pending decision record for each verified article-level obligation.</p><button className="primary" disabled={starting||!obligations.length} onClick={startReview}>{starting?"Creating review…":"Start applicability review"}</button></div>:
+      <>
+        <div className="reg-notice"><b>Decision rules</b><span>Use Applicable, Potentially applicable, Not applicable or Pending validation. Every confirmed or excluded decision requires a rationale. Not applicable decisions must explain the scope basis. Pending decisions are not treated as compliant or excluded.</span></div>
+        {obligations.map(o=>{const d=drafts[o.id]||{applicability_status:"pending_validation",rationale:""};return <article className="reg-card" key={o.id}>
+          <div className="reg-card-top"><div><span className="reg-code">{o.obligation_code} · {o.article_reference}</span><h3>{o.title}</h3></div><span className="reg-status">{statusLabels[d.applicability_status]}</span></div>
+          <p>{o.requirement_summary}</p>
+          <div className="decision-controls"><label><span>Applicability decision</span><select value={d.applicability_status} onChange={e=>setDraft(o.id,"applicability_status",e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label><span>Rationale / supporting profile facts</span><textarea rows={3} value={d.rationale} onChange={e=>setDraft(o.id,"rationale",e.target.value)} placeholder="Explain the scope decision and facts relied upon…"/></label></div>
+          <div className="decision-footer"><a href={o.source_url} target="_blank" rel="noreferrer">Official article source ↗</a><button className="secondary" disabled={saving===o.id} onClick={()=>saveDecision(o)}>{saving===o.id?"Saving…":"Save decision"}</button></div>
+        </article>})}
+        <div className="review-submit"><button className="primary" disabled={submitBusy} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>Pending decisions cannot be submitted as confirmed applicability.</span></div>
+      </>}
+    </>}
+    {error&&<div className="form-error">{error}</div>}
+    <p className="reg-footnote">Legal content and entity applicability must be reviewed by an appropriately qualified compliance/legal professional. This module is a compliance workflow tool, not a legal opinion or certification.</p>
+  </div>;
+}
