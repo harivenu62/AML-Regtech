@@ -19,7 +19,17 @@ Run and test these in a development project first. Do not apply to production wi
 
 ## 3. Configure authentication
 
-In Authentication → Providers, enable Email. Configure email confirmation and SMTP according to your deployment. Set the Site URL and allowed redirect URLs to your local and deployed app origins.
+In Authentication → Providers, enable Email. Configure email confirmation and SMTP according to your deployment.
+
+**Production URL configuration is essential.** Open Authentication → URL Configuration and set:
+
+- Site URL: `https://aml-regtech-six.vercel.app`
+- Allowed Redirect URLs: `https://aml-regtech-six.vercel.app/**`
+- Optional local development redirect: `http://localhost:5173/**`
+
+Do not leave the Site URL as `http://localhost:3000`. The frontend sends the current site origin as `emailRedirectTo` on sign-up and resend; it must be included in the allowed redirect list. If you customised the Confirm Signup email template, use Supabase's `{{ .ConfirmationURL }}` variable for the confirmation link. If the template constructs a redirect manually, follow the Supabase guide for `{{ .RedirectTo }}` rather than hardcoding localhost.
+
+For a confirmation link that already expired or points at localhost, request a **new** confirmation email from the deployed app after the new deployment is live. Use the newest email link once; old links may have expired or been invalidated.
 
 ## 4. Configure frontend environment
 
