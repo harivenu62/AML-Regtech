@@ -13,9 +13,12 @@ This repository (`harivenu62/AML-Regtech`) is the sole development repository. T
 - Four-step organisation onboarding wizard
 - Entity, country, legal type, sector, regulator, licence, activity, products, customers, channels and operating-country fields
 - Profile review and basic required-field validation
-- Browser-local profile persistence for prototype use
+- Supabase email authentication and persistent organisation profile integration (requires project configuration)
+- Browser-local profile storage is no longer used for organisation profile persistence
 - EU-27 reference list, explicitly marked pending regulatory validation
-- Initial PostgreSQL schema and organisation-level row-level security (RLS) migration for Supabase
+- Initial PostgreSQL schema and organisation-level row-level security (RLS) migrations for Supabase
+- Supabase setup guide at `docs/SUPABASE_SETUP.md`
+- GitHub Actions frontend build workflow
 
 ## Run locally
 
