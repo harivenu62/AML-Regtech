@@ -145,17 +145,93 @@ for insert to authenticated with check (
   and (reviewer_id is null or reviewer_id=auth.uid())
   and approved_by is null
   and approved_at is null
+  and exists (
+    select 1 from public.organisation_applicability_reviews r
+    where r.id = review_id
+      and r.organisation_id = applicability_decisions.organisation_id
+      and r.review_status = 'in_progress'
+  )
 );
 drop policy if exists "editors update applicability decisions" on public.applicability_decisions;
 create policy "editors update applicability decisions" on public.applicability_decisions
 for update to authenticated
-using (public.is_organisation_profile_editor(organisation_id))
+using (
+  public.is_organisation_profile_editor(organisation_id)
+  and exists (
+    select 1 from public.organisation_applicability_reviews r
+    where r.id = review_id
+      and r.organisation_id = applicability_decisions.organisation_id
+      and r.review_status = 'in_progress'
+  )
+)
 with check (
   public.is_organisation_profile_editor(organisation_id)
   and (reviewer_id is null or reviewer_id=auth.uid())
   and approved_by is null
   and approved_at is null
+  and exists (
+    select 1 from public.organisation_applicability_reviews r
+    where r.id = review_id
+      and r.organisation_id = applicability_decisions.organisation_id
+      and r.review_status = 'in_progress'
+  )
 );
+
+-- Approval is a separate, elevated action. A reviewer cannot approve their own review.
+create or replace function public.approve_applicability_review(p_review_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $approve_review$
+declare
+  v_organisation_id uuid;
+  v_reviewer_id uuid;
+  v_review_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select organisation_id, reviewer_id, review_status
+    into v_organisation_id, v_reviewer_id, v_review_status
+  from public.organisation_applicability_reviews
+  where id = p_review_id
+  for update;
+
+  if not found then
+    raise exception 'Applicability review not found';
+  end if;
+
+  if v_review_status <> 'pending_approval' then
+    raise exception 'Only reviews pending approval can be approved';
+  end if;
+
+  if v_reviewer_id = auth.uid() then
+    raise exception 'The reviewer cannot approve their own review';
+  end if;
+
+  if not exists (
+    select 1
+    from public.organisation_members m
+    where m.organisation_id = v_organisation_id
+      and m.user_id = auth.uid()
+      and m.role in ('platform_admin','organisation_admin','cco')
+  ) then
+    raise exception 'You do not have permission to approve this review';
+  end if;
+
+  update public.organisation_applicability_reviews
+  set review_status = 'approved',
+      approved_by = auth.uid(),
+      approved_at = now(),
+      updated_at = now()
+  where id = p_review_id;
+end;
+$approve_review$;
+
+revoke all on function public.approve_applicability_review(uuid) from public;
+grant execute on function public.approve_applicability_review(uuid) to authenticated;
 
 -- Append-only activity records for review and decision changes.
 create or replace function public.log_applicability_audit_event()
@@ -174,7 +250,12 @@ begin
   v_entity_id := new.id;
   if tg_table_name = 'organisation_applicability_reviews' then
     v_event_type := case when tg_op = 'INSERT' then 'applicability_review_created' else 'applicability_review_updated' end;
-    v_metadata := jsonb_build_object('review_status', new.review_status);
+    v_metadata := jsonb_build_object(
+      'review_status', new.review_status,
+      'reviewer_id', new.reviewer_id,
+      'approved_by', new.approved_by,
+      'approved_at', new.approved_at
+    );
   else
     v_event_type := case when tg_op = 'INSERT' then 'applicability_decision_created' else 'applicability_decision_updated' end;
     v_metadata := jsonb_build_object(
