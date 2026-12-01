@@ -15,6 +15,8 @@ This repository (`harivenu62/AML-Regtech`) is the sole development repository. T
 - Profile review and basic required-field validation
 - Supabase email authentication and persistent organisation profile integration (requires project configuration)
 - Profile persistence is implemented through Supabase PostgREST with the signed-in user's session and RLS
+- EU regulatory instrument register and source-linked AMLR obligations starter library
+- Organisation-scoped applicability reviews with rationale capture, submission lock, independent approval and audit events
 - EU-27 reference list, explicitly marked pending regulatory validation
 - Initial PostgreSQL schema and organisation-level row-level security (RLS) migrations for Supabase
 - Supabase setup guide at `docs/SUPABASE_SETUP.md`
@@ -35,7 +37,7 @@ npm run build
 
 ## Database foundation
 
-The initial migration is at `supabase/migrations/001_initial_schema.sql`.
+Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, and `004_regulatory_library_applicability.sql`.
 
 Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
 
@@ -44,7 +46,7 @@ Apply it only to a configured Supabase project with Auth enabled. The migration 
 ## Next implementation phases
 
 1. Complete Supabase Auth configuration and integration testing; implement server-side organisation workflows where required.
-2. Add verified regulatory obligations and applicability rules with official-source citations and validation metadata.
+2. Expand and independently validate the EU regulatory obligations register, country-specific rules and applicability logic.
 3. Build gap assessment, transparent scoring, evidence and remediation.
 4. Build risk assessment, regulatory change, audit and policy modules.
 5. Add source-grounded AI assistance, exports, security testing and production deployment.
