@@ -93,7 +93,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Authentication could not be completed.");
       setMessageType("error");
-      if (mode === "signup") setShowResend(true);
+      if (mode === "signup" || /email not confirmed|confirm your email|confirmation/i.test(error instanceof Error ? error.message : "")) setShowResend(true);
     } finally {
       setBusy(false);
     }
