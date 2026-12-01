@@ -24,6 +24,8 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   const [error,setError]=useState("");
   const [reviewId,setReviewId]=useState<string|null>(null);
   const [reviewStatus,setReviewStatus]=useState<string|null>(null);
+  const [canApprove,setCanApprove]=useState(false);
+  const [approveBusy,setApproveBusy]=useState(false);
   const [drafts,setDrafts]=useState<Record<string,{applicability_status:string;rationale:string}>>({});
   const [saving,setSaving]=useState<string|null>(null);
   const [starting,setStarting]=useState(false);
@@ -58,9 +60,13 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       const {data,error:reviewError}=await supabase.from("organisation_applicability_reviews").select("*").eq("organisation_id",organisationId).order("created_at",{ascending:false}).limit(1).maybeSingle();
       if(!alive)return;
       if(reviewError){setError(reviewError.message);return;}
-      if(!data){setReviewId(null);setReviewStatus(null);setDrafts({});return;}
+      if(!data){setReviewId(null);setReviewStatus(null);setCanApprove(false);setDrafts({});return;}
       setReviewId(data.id);
       setReviewStatus(data.review_status);
+      const {data:membership,error:membershipError}=await supabase.from("organisation_members").select("role").eq("organisation_id",organisationId).eq("user_id",userId).maybeSingle();
+      if(!alive)return;
+      if(membershipError){setError(membershipError.message);return;}
+      setCanApprove(Boolean(membership && ["platform_admin","organisation_admin","cco"].includes(membership.role) && data.reviewer_id!==userId));
       const {data:decisionRows,error:decisionError}=await supabase.from("applicability_decisions").select("*").eq("review_id",data.id);
       if(!alive)return;
       if(decisionError){setError(decisionError.message);return;}
@@ -88,6 +94,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
       if(reviewError)throw reviewError;
       setReviewId(review.id);
       setReviewStatus("in_progress");
+      setCanApprove(false);
       const next:Record<string,{applicability_status:string;rationale:string}>={};
       obligations.forEach(o=>{next[o.id]={applicability_status:"pending_validation",rationale:""};});
       setDrafts(next);
@@ -125,10 +132,29 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
     if(incomplete.length){setError("Resolve every Pending validation decision before submission. Unresolved items must remain pending and be escalated separately; they are not confirmed or excluded.");return;}
     if(Object.values(drafts).some(d=>!d.rationale.trim())){setError("Each decision needs a documented rationale.");return;}
     setSubmitBusy(true);setError("");
-    const {error}=await supabase.from("organisation_applicability_reviews").update({review_status:"pending_approval",reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",reviewId);
+    try{
+      const reviewedAt=new Date().toISOString();
+      const rows=obligations.map(o=>{
+        const d=drafts[o.id];
+        return {review_id:reviewId,organisation_id:organisationId,obligation_id:o.id,applicability_status:d.applicability_status,rationale:d.rationale.trim(),decision_basis:"manual_assessment",reviewer_id:userId,reviewed_at:reviewedAt,updated_at:reviewedAt};
+      });
+      const {error:decisionError}=await supabase.from("applicability_decisions").upsert(rows,{onConflict:"review_id,obligation_id"});
+      if(decisionError)throw decisionError;
+      const {error:reviewError}=await supabase.from("organisation_applicability_reviews").update({review_status:"pending_approval",reviewed_at:reviewedAt,updated_at:reviewedAt}).eq("id",reviewId);
+      if(reviewError)throw reviewError;
+      setReviewStatus("pending_approval");
+      setCanApprove(false);
+    }catch(e){setError(e instanceof Error?e.message:"Could not submit the applicability review for approval.");}
+    finally{setSubmitBusy(false);}
+  };
+
+  const approveReview=async()=>{
+    if(!supabase||!reviewId)return;
+    setApproveBusy(true);setError("");
+    const {error}=await supabase.rpc("approve_applicability_review",{p_review_id:reviewId});
     if(error)setError(error.message);
-    else setReviewStatus("pending_approval");
-    setSubmitBusy(false);
+    else setReviewStatus("approved");
+    setApproveBusy(false);
   };
 
   const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replace(/_/g," ");
@@ -171,7 +197,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           <div className="decision-controls"><label><span>Applicability decision</span><select value={d.applicability_status} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"applicability_status",e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label><span>Rationale / supporting profile facts</span><textarea rows={3} value={d.rationale} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"rationale",e.target.value)} placeholder="Explain the scope decision and facts relied upon…"/></label></div>
           <div className="decision-footer"><a href={o.source_url} target="_blank" rel="noreferrer">Official article source ↗</a><button className="secondary" disabled={saving===o.id||reviewStatus!=="in_progress"} onClick={()=>saveDecision(o)}>{saving===o.id?"Saving…":"Save decision"}</button></div>
         </article>})}
-        <div className="review-submit"><button className="primary" disabled={submitBusy||reviewStatus!=="in_progress"} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>{reviewStatus==="pending_approval"?"Submitted and awaiting approver review.":reviewStatus!=="in_progress"?"This review is read-only.":"Pending decisions cannot be submitted as confirmed applicability."}</span></div>
+        <div className="review-submit"><button className="primary" disabled={submitBusy||reviewStatus!=="in_progress"} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>{reviewStatus==="approved"?"Approved by an authorised second reviewer.":reviewStatus==="pending_approval"?"Submitted and awaiting independent approver review.":reviewStatus!=="in_progress"?"This review is read-only.":"Pending decisions cannot be submitted as confirmed applicability."}</span>{reviewStatus==="pending_approval"&&canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}</div>
       </>}
     </>}
     {error&&<div className="form-error">{error}</div>}
