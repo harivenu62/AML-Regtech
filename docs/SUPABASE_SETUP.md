@@ -1,0 +1,50 @@
+# Supabase setup (development)
+
+This app now supports Supabase email/password authentication and persistent organisation profiles. The browser uses only the Supabase project URL and publishable/anon key; row-level security is the access boundary.
+
+## 1. Create a Supabase project
+
+Create a project at https://supabase.com/dashboard. Keep the database password private.
+
+## 2. Apply migrations
+
+In Supabase Dashboard → SQL Editor, run the migrations in order:
+
+1. `supabase/migrations/001_initial_schema.sql`
+2. `supabase/migrations/002_add_business_sector.sql`
+
+Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
+
+## 3. Configure authentication
+
+In Authentication → Providers, enable Email. Configure email confirmation and SMTP according to your deployment. Set the Site URL and allowed redirect URLs to your local and deployed app origins.
+
+## 4. Configure frontend environment
+
+Copy `.env.example` to `.env.local` and set:
+
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+```
+
+Restart the Vite development server after changing environment values.
+
+For a hosted build, add the same variables to the hosting provider's environment settings. These are public client configuration values. **Never use a Supabase service-role key in Vite or any browser bundle.**
+
+## 5. Test the first tenant workflow
+
+1. Create a test user through the app.
+2. Confirm the email if enabled.
+3. Sign in.
+4. Complete the organisation profile and save.
+5. Confirm a row exists in `organisations`, `organisation_members`, `organisation_profiles` and `audit_events`.
+6. Sign in as a different user and verify that they cannot read or modify the first organisation.
+
+## Current limitations
+
+- Organisation profile persistence is now wired to Supabase.
+- The app loads the first organisation membership for the signed-in user; an organisation switcher and multi-organisation UX are not yet implemented.
+- Auth and database must be configured by the repository owner before live testing.
+- This is a development integration, not a security certification. Review RLS policies, email settings, rate limits, backups and audit retention before production.
+- Do not enter customer personal data or confidential AML case evidence until security review and production controls are complete.
