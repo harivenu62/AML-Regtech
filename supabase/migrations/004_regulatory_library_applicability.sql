@@ -147,6 +147,51 @@ create policy "editors update applicability decisions" on public.applicability_d
 for update to authenticated using (public.is_organisation_profile_editor(organisation_id))
 with check (public.is_organisation_profile_editor(organisation_id));
 
+
+-- Append-only activity records for review and decision changes.
+create or replace function public.log_applicability_audit_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $audit_event$
+declare
+  v_org_id uuid;
+  v_entity_id uuid;
+  v_event_type text;
+  v_metadata jsonb;
+begin
+  v_org_id := new.organisation_id;
+  v_entity_id := new.id;
+  if tg_table_name = 'organisation_applicability_reviews' then
+    v_event_type := case when tg_op = 'INSERT' then 'applicability_review_created' else 'applicability_review_updated' end;
+    v_metadata := jsonb_build_object('review_status', new.review_status);
+  else
+    v_event_type := case when tg_op = 'INSERT' then 'applicability_decision_created' else 'applicability_decision_updated' end;
+    v_metadata := jsonb_build_object(
+      'review_id', new.review_id,
+      'obligation_id', new.obligation_id,
+      'applicability_status', new.applicability_status,
+      'decision_basis', new.decision_basis
+    );
+  end if;
+
+  insert into public.audit_events(organisation_id,actor_id,event_type,entity_type,entity_id,metadata)
+  values(v_org_id,auth.uid(),v_event_type,tg_table_name,v_entity_id,v_metadata);
+  return new;
+end;
+$audit_event$;
+
+drop trigger if exists audit_applicability_review_changes on public.organisation_applicability_reviews;
+create trigger audit_applicability_review_changes
+after insert or update on public.organisation_applicability_reviews
+for each row execute function public.log_applicability_audit_event();
+
+drop trigger if exists audit_applicability_decision_changes on public.applicability_decisions;
+create trigger audit_applicability_decision_changes
+after insert or update on public.applicability_decisions
+for each row execute function public.log_applicability_audit_event();
+
 -- Instrument metadata is source-checked. Article-level summaries below are limited
 -- to the provisions linked in source_url. Organisation-specific applicability remains a human decision.
 insert into public.regulatory_instruments
