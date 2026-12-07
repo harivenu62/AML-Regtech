@@ -31,3 +31,67 @@
 .gap-field textarea,.gap-owner-grid input{width:100%;border:1px solid #dfe7ee;border-radius:6px;padding:10px 11px;font:11px "DM Sans";color:#344e64;outline:none;background:white}
 .gap-field textarea{resize:vertical;line-height:1.6}
 @media(max-width:720px){.gap-summary{grid-template-columns:1fr}.gap-status-grid,.gap-owner-grid{grid-template-columns:1fr}}
+
+
+/* Organisation team management and invitation workspace */
+.team-workspace{display:flex;flex-direction:column;gap:15px;min-width:0}
+.team-panel{background:#fff;border:1px solid #e4ebf1;border-radius:9px;padding:17px 18px;display:flex;flex-direction:column;gap:13px}
+.team-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.team-panel-heading h3{font:700 13px Manrope;color:#21394f;margin:0}
+.team-panel-heading p{font-size:10px;color:#75899c;line-height:1.6;margin:6px 0 0}
+.team-invite-form{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,1fr) auto;gap:11px;align-items:end}
+.team-invite-form .primary{min-height:38px;white-space:nowrap}
+.team-help{font-size:10px;color:#7b8d9d;line-height:1.6;margin:0}
+.team-link-box{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;padding:12px;background:#f5f9fc;border:1px solid #e1ebf2;border-radius:7px}
+.team-link-box input{font-size:10px}
+.team-loading,.team-empty{font-size:11px;color:#8293a2;padding:18px;text-align:center;background:#f8fafc;border-radius:7px}
+.team-member-list,.team-invitation-list{display:flex;flex-direction:column}
+.team-member,.team-invitation{display:flex;align-items:center;justify-content:space-between;gap:13px;padding:13px 0;border-top:1px solid #edf1f4}
+.team-member:first-child,.team-invitation:first-child{border-top:0;padding-top:2px}
+.team-member-main{display:flex;align-items:center;gap:11px;min-width:220px;flex:1}
+.team-member-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#eaf3fa;color:#2b75a7;font:700 12px Manrope}
+.team-member-identity{display:flex;flex-direction:column;gap:3px;min-width:0}
+.team-member-identity b,.team-invitation b{font-size:11px;color:#29455d;overflow-wrap:anywhere}
+.team-member-identity span,.team-invitation span{font-size:10px;color:#657d91;overflow-wrap:anywhere}
+.team-member-identity small,.team-invitation small{font-size:9px;color:#92a0ad}
+.team-member-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.team-member-actions select{max-width:220px;border:1px solid #dfe7ee;border-radius:6px;background:#fff;padding:8px 9px;color:#344e64;font:10px "DM Sans"}
+.team-member-actions .secondary{padding:8px 10px;font-size:10px}
+.team-role-fixed{font-size:10px;color:#41627c;background:#edf4f9;border-radius:14px;padding:6px 9px;white-space:nowrap}
+.team-remove{border:1px solid #ecdede;background:#fff;color:#9a5656;border-radius:6px;padding:7px 9px;font:600 10px "DM Sans";cursor:pointer}
+.team-remove:hover{background:#fff5f5}
+.team-remove:disabled,.team-remove-confirm:disabled{opacity:.55;cursor:not-allowed}
+.team-confirm{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;background:#fff8ef;border:1px solid #f1dfc5;border-radius:6px;color:#806640;font-size:10px;line-height:1.6}
+.team-remove-confirm{border:0;background:#9c4f45;color:#fff;padding:8px 10px;border-radius:6px;font:600 10px "DM Sans";white-space:nowrap;cursor:pointer}
+.team-invitation-actions{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.team-invitation>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.team-status{font-size:9px;font-weight:700;text-transform:capitalize;border-radius:15px;padding:5px 8px;background:#edf4f8;color:#58738a;white-space:nowrap}
+.team-status.pending{background:#fff5e6;color:#9b7132}
+.team-status.accepted{background:#eaf6f0;color:#277653}
+.team-status.expired,.team-status.revoked{background:#f1f2f4;color:#7b8590}
+.team-invite-card{width:min(100%,650px);margin:0 auto;background:#fff;border:1px solid #e3ebf1;border-radius:10px;padding:26px;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px #19334a0a}
+.team-invite-mark{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:#eaf4fb;color:#2679b4;font-size:20px}
+.team-invite-card h3{font:700 20px Manrope;color:#203c55;margin:0}
+.team-invite-card>p{font-size:11px;color:#71869a;margin:0}
+.team-role-title{font:700 14px Manrope;color:#2c719e}
+.team-invite-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#f7f9fb;border-radius:7px;padding:13px}
+.team-invite-facts div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.team-invite-facts small{font-size:9px;color:#8b9aaa}
+.team-invite-facts b{font-size:10px;color:#435d73;overflow-wrap:anywhere}
+.workspace-menu button.workspace-org-choice{display:flex;flex-direction:column;gap:3px}
+.workspace-menu button.workspace-org-choice small{font-size:9px;color:#8495a4;text-transform:capitalize}
+.auth-invite-notice{padding:10px 12px;background:#eef6fb;border:1px solid #dbeaf4;border-radius:7px;color:#426782;font-size:10px;line-height:1.6}
+@media(max-width:900px){
+ .team-invite-form{grid-template-columns:1fr 1fr}
+ .team-invite-form .primary{grid-column:1/-1;justify-self:start}
+ .team-member{align-items:flex-start;flex-direction:column}
+ .team-member-actions{justify-content:flex-start;width:100%}
+}
+@media(max-width:600px){
+ .team-panel{padding:13px}
+ .team-invite-form,.team-link-box,.team-invite-facts{grid-template-columns:1fr}
+ .team-invite-form .primary{grid-column:auto;width:100%}
+ .team-invitation{align-items:flex-start;flex-direction:column}
+ .team-invite-card{padding:18px}
+ .team-confirm{align-items:flex-start;flex-direction:column}
+}
