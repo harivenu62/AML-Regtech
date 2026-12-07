@@ -211,7 +211,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   return <div className="reg-workspace">
     {active==="Approval Queue"?<>
       <div className="reg-heading"><div><h2>Independent Approval Queue</h2><p>Review applicability assessments submitted by other members of this organisation.</p></div><span className="reg-count">{pendingReviews.length} awaiting approval</span></div>
-      <div className="reg-notice"><b>Who can approve?</b><span>Only a different user with the organisation_admin, cco or platform_admin role can approve a submitted review. The original reviewer cannot approve their own work.</span></div>
+      <div className="reg-notice"><b>Who can approve?</b><span>Only a different user with the organisation_admin, cco or platform_admin role can approve a submitted review. The original reviewer cannot approve their own work. Open the submitted review to inspect each recorded decision and rationale; the approval action appears on the detailed review screen.</span></div>
       {!organisationId?<div className="reg-empty"><b>Organisation profile required</b><p>Sign in to an organisation workspace to view its approval queue.</p><button className="primary" onClick={onOpenProfile}>Open organisation profile</button></div>:
       queueLoading?<div className="reg-empty"><b>Loading approval queue…</b><p>Checking pending reviews and your organisation role.</p></div>:
       !["platform_admin","organisation_admin","cco"].includes(queueRole||"")?<div className="reg-empty"><b>Approval permission required</b><p>Your current organisation role is {queueRole||"not assigned"}. Ask an organisation administrator to assign you the CCO or organisation administrator role. You must also be a different user from the person who submitted the review.</p></div>:
@@ -224,7 +224,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           <div><small>Your role</small><b>{queueRole}</b></div>
         </div>
         <p>Review the organisation profile and recorded applicability decisions before approving. Approval is an independent control and should only be granted after your review.</p>
-        <div className="decision-footer"><button className="secondary" onClick={()=>setActive("Applicability Review")}>Open submitted review details</button><button className="primary" disabled={queueBusy===review.id||review.reviewer_id===userId} onClick={()=>approveQueuedReview(review)}>{queueBusy===review.id?"Approving…":"Approve review"}</button></div>
+        <div className="decision-footer"><button className="primary" onClick={()=>setActive("Applicability Review")}>Open review and inspect decisions →</button></div>
         {review.reviewer_id===userId&&<p className="reg-note">You submitted this review. A second authorised user must approve it.</p>}
       </article>)}
     </>:active==="Regulatory Intelligence"?<>
