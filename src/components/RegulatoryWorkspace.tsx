@@ -228,12 +228,18 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   };
 
   const approveReview=async()=>{
-    if(!supabase||!reviewId)return;
-    setApproveBusy(true);setError("");
-    const {error}=await supabase.rpc("approve_applicability_review",{p_review_id:reviewId});
-    if(error)setError(error.message);
-    else setReviewStatus("approved");
-    setApproveBusy(false);
+    if(!supabase||!reviewId||!canApprove||reviewStatus!=="pending_approval")return;
+    setApproveBusy(true);setError("");setQueueNotice("");
+    try{
+      const {error}=await supabase.rpc("approve_applicability_review",{p_review_id:reviewId});
+      if(error)throw error;
+      setReviewStatus("approved");
+      setQueueNotice("Applicability review approved successfully. It is now available in Gap Assessment.");
+    }catch(e){
+      setError(e instanceof Error?e.message:"Could not approve the applicability review.");
+    }finally{
+      setApproveBusy(false);
+    }
   };
 
   const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replace(/_/g," ");
@@ -252,9 +258,11 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           <div><small>Reviewer user ID</small><b>{review.reviewer_id?.slice(0,8)||"Not recorded"}</b></div>
           <div><small>Your role</small><b>{queueRole}</b></div>
         </div>
-        <p>Review the organisation profile and recorded applicability decisions before approving. Approval is an independent control and should only be granted after your review.</p>
-        <div className="decision-footer"><button className="primary" disabled={queueBusy===review.id} onClick={()=>openQueuedReview(review)}>{queueBusy===review.id?"Loading review…":"Open review and inspect decisions →"}</button></div>
-        {review.reviewer_id===userId&&<p className="reg-note">You submitted this review. A second authorised user must approve it.</p>}
+        <p>{review.reviewer_id===userId
+          ?"You submitted this review. You can inspect your saved decisions, but this account cannot approve it. Sign in with a different authorised CCO or organisation administrator account."
+          :"This review was submitted by another member. Open it to inspect the organisation profile, decisions and rationale before independent approval."}</p>
+        <div className="decision-footer"><button className={review.reviewer_id===userId?"secondary":"primary"} disabled={queueBusy===review.id} onClick={()=>openQueuedReview(review)}>{queueBusy===review.id?"Loading review…":review.reviewer_id===userId?"View my submitted review →":"Review submission →"}</button></div>
+        {review.reviewer_id===userId&&<div className="reg-notice"><b>Action required from a second user</b><span>This item remains pending until a different user with the organisation_admin, cco or platform_admin role reviews and approves it. Do not try to approve it from this account.</span></div>}
       </article>)}
     </>:active==="Regulatory Intelligence"?<>
       <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
@@ -294,7 +302,16 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           <div className="decision-controls"><label><span>Applicability decision</span><select value={d.applicability_status} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"applicability_status",e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label><span>Rationale / supporting profile facts</span><textarea rows={3} value={d.rationale} disabled={reviewStatus!=="in_progress"} onChange={e=>setDraft(o.id,"rationale",e.target.value)} placeholder="Explain the scope decision and facts relied upon…"/></label></div>
           <div className="decision-footer"><a href={o.source_url} target="_blank" rel="noreferrer">Official article source ↗</a><button className="secondary" disabled={saving===o.id||reviewStatus!=="in_progress"} onClick={()=>saveDecision(o)}>{saving===o.id?"Saving…":"Save decision"}</button></div>
         </article>})}
-        <div className="review-submit"><button className="primary" disabled={submitBusy||reviewStatus!=="in_progress"} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>{reviewStatus==="approved"?"Approved by an authorised second reviewer.":reviewStatus==="pending_approval"?"Submitted and awaiting independent approver review.":reviewStatus!=="in_progress"?"This review is read-only.":"Pending decisions cannot be submitted as confirmed applicability."}</span>{reviewStatus==="pending_approval"&&canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}</div>
+        {reviewStatus==="in_progress"?<div className="review-submit"><button className="primary" disabled={submitBusy} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>All mapped obligations must have a resolved decision and documented rationale before submission.</span></div>:
+        reviewStatus==="pending_approval"?<div className="review-submit review-state-panel">
+          <div className="reg-notice"><b>Pending independent approval</b><span>{canApprove
+            ?"You are viewing this as a different authorised reviewer. Inspect the organisation profile and every decision above, then approve only when satisfied."
+            ?"This is your submitted review. It is read-only and cannot be approved by this account. A different organisation administrator or CCO must sign in and complete the approval."
+          }</span></div>
+          {canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}
+        </div>:
+        reviewStatus==="approved"?<div className="reg-notice"><b>Review approved</b><span>An authorised independent reviewer has approved this applicability review. The decisions are locked. You can proceed to Gap Assessment.</span><button className="primary" onClick={()=>setActive("Gap Assessment")}>Open Gap Assessment →</button></div>:
+        <div className="reg-notice"><b>Review is read-only</b><span>This review is no longer accepting changes.</span></div>}
       </>}
     </>}
     {error&&<div className="form-error">{error}</div>}{queueNotice&&<div className="form-success">{queueNotice}</div>}
