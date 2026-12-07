@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 type Props = {
@@ -38,6 +38,7 @@ type InviteDetails = {
 };
 
 const roleOptions = [
+  ["organisation_admin","Organisation Administrator"],
   ["cco","Chief Compliance Officer (CCO)"],
   ["mlro","MLRO"],
   ["compliance_analyst","Compliance Analyst"],
@@ -257,7 +258,7 @@ export default function TeamManagementWorkspace({
         {members.map(member=><article className="team-member" key={member.member_user_id}>
           <div className="team-member-main"><div className="team-member-avatar">{(member.email||member.display_name||"U").slice(0,1).toUpperCase()}</div><div className="team-member-identity"><b>{member.display_name||member.email||"Organisation member"}</b><span>{member.email||member.member_user_id}</span><small>Joined {expiryText(member.joined_at)}</small></div></div>
           <div className="team-member-actions">
-            {member.role==="organisation_admin"||member.role==="platform_admin"?<span className="team-role-fixed">{roleLabel(member.role)}</span>:
+            {member.role==="platform_admin"||member.member_user_id===userId?<span className="team-role-fixed">{roleLabel(member.role)}</span>:
               <><select value={roleDrafts[member.member_user_id]||member.role} onChange={e=>setRoleDrafts(prev=>({...prev,[member.member_user_id]:e.target.value}))}>{roleOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><button className="secondary" disabled={busy||(roleDrafts[member.member_user_id]||member.role)===member.role} onClick={()=>saveRole(member)}>Save role</button></>}
             {member.member_user_id!==userId&&<button className="team-remove" disabled={busy} onClick={()=>setConfirmRemove(confirmRemove===member.member_user_id?null:member.member_user_id)}>{confirmRemove===member.member_user_id?"Cancel":"Remove access"}</button>}
           </div>
