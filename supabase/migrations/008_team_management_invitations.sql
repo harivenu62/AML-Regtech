@@ -146,7 +146,7 @@ begin
   where m.organisation_id = p_organisation_id
     and m.user_id = v_actor_id;
 
-  if v_actor_role not in ('organisation_admin','platform_admin') then
+  if coalesce(v_actor_role,'') not in ('organisation_admin','platform_admin') then
     raise exception 'Only an organisation administrator can invite team members'
       using errcode = '42501';
   end if;
@@ -155,7 +155,7 @@ begin
     raise exception 'Enter a valid email address' using errcode = '22023';
   end if;
 
-  if p_role not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
+  if coalesce(p_role,'') not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
     raise exception 'The selected role is not available for organisation invitations'
       using errcode = '22023';
   end if;
@@ -244,7 +244,13 @@ begin
 
   select lower(u.email) into v_user_email
   from auth.users u
-  where u.id = auth.uid();
+  where u.id = auth.uid()
+    and coalesce(u.email_confirmed_at, u.confirmed_at) is not null;
+
+  if v_user_email is null then
+    raise exception 'Confirm the invited email address before viewing this invitation'
+      using errcode = '42501';
+  end if;
 
   return query
   select o.legal_name,
@@ -281,7 +287,13 @@ begin
 
   select lower(u.email) into v_user_email
   from auth.users u
-  where u.id = v_user_id;
+  where u.id = v_user_id
+    and coalesce(u.email_confirmed_at, u.confirmed_at) is not null;
+
+  if v_user_email is null then
+    raise exception 'Confirm the invited email address before accepting this invitation'
+      using errcode = '42501';
+  end if;
 
   select i.organisation_id, lower(i.invited_email), i.role, i.status, i.expires_at
     into v_organisation_id, v_invited_email, v_role, v_status, v_expires_at
@@ -374,7 +386,7 @@ begin
     raise exception 'Organisation member was not found' using errcode = 'P0002';
   end if;
 
-  if v_actor_role not in ('organisation_admin','platform_admin') then
+  if coalesce(v_actor_role,'') not in ('organisation_admin','platform_admin') then
     raise exception 'Only an organisation administrator can change team roles'
       using errcode = '42501';
   end if;
@@ -385,6 +397,18 @@ begin
   end if;
 
   if p_role not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
+    raise exception 'The selected role is not available' using errcode = '22023';
+  end if;
+
+  if coalesce(v_target_role,'') = '' then
+    raise exception 'Organisation member was not found' using errcode = 'P0002';
+  end if;
+
+  if coalesce(v_actor_role,'') not in ('organisation_admin','platform_admin') then
+    raise exception 'Only an organisation administrator can change team roles' using errcode = '42501';
+  end if;
+
+  if coalesce(p_role,'') not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
     raise exception 'The selected role is not available' using errcode = '22023';
   end if;
 
