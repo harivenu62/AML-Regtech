@@ -2,8 +2,17 @@
 -- Apply after migrations 001-006.
 
 -- Ensure composite organisation-safe references for gap assessment items.
-alter table public.applicability_decisions
-  add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'applicability_decisions_id_org_unique'
+      and conrelid = 'public.applicability_decisions'::regclass
+  ) then
+    alter table public.applicability_decisions
+      add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
+  end if;
+end $;
 
 create table if not exists public.organisation_gap_assessments (
   id uuid primary key default gen_random_uuid(),
@@ -19,7 +28,8 @@ create table if not exists public.organisation_gap_assessments (
     foreign key (applicability_review_id, organisation_id)
     references public.organisation_applicability_reviews(id, organisation_id)
     on delete restrict,
-  unique (id, organisation_id)
+  unique (id, organisation_id),
+  unique (organisation_id, applicability_review_id)
 );
 
 create table if not exists public.organisation_gap_assessment_items (
@@ -250,6 +260,15 @@ begin
     raise exception 'You do not have permission to create a gap assessment' using errcode = '42501';
   end if;
 
+  select id into v_gap_assessment_id
+  from public.organisation_gap_assessments
+  where organisation_id = v_organisation_id
+    and applicability_review_id = p_review_id;
+
+  if found then
+    return v_gap_assessment_id;
+  end if;
+
   insert into public.organisation_gap_assessments (
     organisation_id, applicability_review_id, title, created_by
   )
@@ -274,14 +293,7 @@ begin
     raise exception 'No applicable or potentially applicable obligations were found in the approved review';
   end if;
 
-  insert into public.audit_events (
-    organisation_id, actor_id, event_type, entity_type, entity_id, metadata
-  )
-  values (
-    v_organisation_id, v_user_id, 'gap_assessment_created',
-    'organisation_gap_assessment', v_gap_assessment_id,
-    jsonb_build_object('applicability_review_id', p_review_id, 'item_count', v_item_count)
-  );
+  -- The assessment INSERT trigger records the creation event.
 
   return v_gap_assessment_id;
 end;
