@@ -68,7 +68,7 @@ The invitation is bound to the invited email address; knowing the link alone is 
 
 Test the flow with two separate test accounts in a non-production project. Verify wrong-email rejection, unconfirmed-email rejection, expiry, revocation, role change, user removal, last-administrator protection, and that one organisation cannot see another organisation's members or invitations.
 
-## 5. Test the first tenant workflow
+## 6. Test the first tenant workflow
 
 1. Create a test user through the app.
 2. Confirm the email if enabled.
@@ -84,7 +84,7 @@ Migration 004 adds the EU instrument register, regulatory obligation domains, fi
 ## Current limitations
 
 - Organisation profile persistence is wired to Supabase. Migration 005 aligns organisation-record update permission with the profile-editor roles used by Migration 003. Migration 006 adds authenticated atomic organisation onboarding. Migration 007 adds a transactional applicability submission function, a separate approved-review-only gap assessment workflow, organisation-scoped gap assessment tables, and audit-event triggers.
-- The app loads the first organisation membership for the signed-in user; an organisation switcher and multi-organisation UX are not yet implemented.
+- The app supports multiple organisation memberships and a workspace switcher. Complete live role-based and tenant-isolation testing with separate accounts in the owner's Supabase project.
 - Auth and database must be configured by the repository owner before live testing.
 - This is a development integration, not a security certification. Review RLS policies, email settings, rate limits, backups and audit retention before production.
 - Do not enter customer personal data or confidential AML case evidence until security review and production controls are complete.
