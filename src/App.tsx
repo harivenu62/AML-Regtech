@@ -15,7 +15,98 @@ export default function App(){
  const [active,setActive]=useState("Dashboard"),[search,setSearch]=useState(""),[profile,setProfile]=useState<Profile>(blank),[step,setStep]=useState(0),[saved,setSaved]=useState(false),[errors,setErrors]=useState(""),[organisationId,setOrganisationId]=useState<string|null>(null),[saving,setSaving]=useState(false),[loadingProfile,setLoadingProfile]=useState(false),[workspaceMenuOpen,setWorkspaceMenuOpen]=useState(false),[helpOpen,setHelpOpen]=useState(false);
  useEffect(()=>{let alive=true;const load=async()=>{if(!supabase||!user)return;setLoadingProfile(true);setErrors("");try{const {data:membership,error:memberError}=await supabase.from("organisation_members").select("organisation_id, organisations!inner(id,legal_name,registered_country,registered_address,entity_type,business_sector)").eq("user_id",user.id).limit(1).maybeSingle();if(memberError)throw memberError;if(!membership){if(alive){setOrganisationId(null);setProfile(blank);setSaved(false)}return}const m=membership as unknown as MembershipRow;const {data:profileData,error:profileError}=await supabase.from("organisation_profiles").select("*").eq("organisation_id",m.organisation_id).maybeSingle();if(profileError)throw profileError;if(!alive)return;const org=m.organisations;const p=profileData as OrganisationProfileRow|null;setOrganisationId(m.organisation_id);setProfile({...blank,legalName:org?.legal_name||"",country:EU_MEMBER_STATES.find(x=>x.code===org?.registered_country?.trim())?.name||"",address:org?.registered_address||"",entityType:org?.entity_type||"",sector:org?.business_sector||"",regulator:p?.regulator||"",licence:p?.licence_type||"",group:p?.group_structure||"",branches:String(p?.branch_count??0),activities:p?.business_activities||"",customerTypes:p?.customer_types||"",products:p?.products_services||"",channels:p?.delivery_channels||"",countries:(p?.countries_of_operation||[]).map(code=>EU_MEMBER_STATES.find(x=>x.code===code.trim())?.name||code),transactions:p?.transaction_types||"",volume:p?.estimated_transaction_volume||"",framework:p?.existing_aml_framework||""});setSaved(true)}catch(e){if(alive)setErrors(e instanceof Error?e.message:"Could not load organisation profile.")}finally{if(alive)setLoadingProfile(false)}};void load();return()=>{alive=false}},[user?.id]);
  const update=(k:keyof Profile,v:Profile[keyof Profile])=>{setProfile(p=>({...p,[k]:v}));setSaved(false)};
- const save=async()=>{if(!profile.legalName.trim()||!profile.country||!profile.sector||!profile.entityType){setErrors("Please complete legal entity name, country, entity type and business sector.");return}if(!supabase||!user){setErrors("Supabase is not configured or you are not signed in.");return}setSaving(true);setErrors("");try{const country=EU_MEMBER_STATES.find(x=>x.name===profile.country)?.code;if(!country)throw new Error("Please choose a supported EU registered country.");let id=organisationId;if(!id){const {data,error}=await supabase.from("organisations").insert({legal_name:profile.legalName.trim(),registered_country:country,registered_address:profile.address||null,entity_type:profile.entityType,business_sector:profile.sector,created_by:user.id}).select("id").single();if(error)throw error;id=data.id;setOrganisationId(id)}else{const {error}=await supabase.from("organisations").update({legal_name:profile.legalName.trim(),registered_country:country,registered_address:profile.address||null,entity_type:profile.entityType,business_sector:profile.sector}).eq("id",id);if(error)throw error}const payload={organisation_id:id,regulator:profile.regulator||null,licence_type:profile.licence||null,group_structure:profile.group||null,branch_count:Math.max(0,Number(profile.branches)||0),business_activities:profile.activities||null,customer_types:profile.customerTypes||null,products_services:profile.products||null,delivery_channels:profile.channels||null,countries_of_operation:profile.countries.map(name=>EU_MEMBER_STATES.find(x=>x.name===name)?.code).filter((x):x is string=>Boolean(x)),transaction_types:profile.transactions||null,estimated_transaction_volume:profile.volume||null,existing_aml_framework:profile.framework||null,updated_by:user.id,updated_at:new Date().toISOString()};const {error:profileError}=await supabase.from("organisation_profiles").upsert(payload,{onConflict:"organisation_id"});if(profileError)throw profileError;const {error:auditError}=await supabase.from("audit_events").insert({organisation_id:id,actor_id:user.id,event_type:organisationId?"organisation_profile_updated":"organisation_created",entity_type:"organisation_profile",entity_id:id,metadata:{profile_version:1}});if(auditError)throw auditError;setSaved(true);setActive("Dashboard")}catch(e){setErrors(e instanceof Error?e.message:"Could not save organisation profile. Check database migration and permissions.")}finally{setSaving(false)}};
+ const save=async()=>{
+  if(!profile.legalName.trim()||!profile.country||!profile.sector||!profile.entityType){
+    setErrors("Please complete legal entity name, country, entity type and business sector.");
+    return;
+  }
+  if(!supabase||!user){
+    setErrors("Supabase is not configured or you are not signed in.");
+    return;
+  }
+  setSaving(true);
+  setErrors("");
+  let stage="Validating organisation details";
+  try{
+    const country=EU_MEMBER_STATES.find(x=>x.name===profile.country)?.code;
+    if(!country) throw new Error("Please choose a supported EU registered country.");
+
+    let id=organisationId;
+    if(!id){
+      stage="Creating organisation record";
+      const {data,error}=await supabase.from("organisations").insert({
+        legal_name:profile.legalName.trim(),
+        registered_country:country,
+        registered_address:profile.address||null,
+        entity_type:profile.entityType,
+        business_sector:profile.sector,
+        created_by:user.id
+      }).select("id").single();
+      if(error) throw error;
+      if(!data?.id) throw new Error("The organisation insert returned no ID.");
+      id=data.id;
+      setOrganisationId(id);
+    }else{
+      stage="Updating organisation record";
+      const {data,error}=await supabase.from("organisations").update({
+        legal_name:profile.legalName.trim(),
+        registered_country:country,
+        registered_address:profile.address||null,
+        entity_type:profile.entityType,
+        business_sector:profile.sector,
+        updated_at:new Date().toISOString()
+      }).eq("id",id).select("id").maybeSingle();
+      if(error) throw error;
+      if(!data?.id) throw new Error("No organisation row was updated. Your account may have read access but not organisation-administrator permission. Ask the organisation administrator to update the legal entity details, or check the membership role in organisation_members.");
+    }
+
+    stage="Saving the AML organisation profile";
+    const payload={
+      organisation_id:id,
+      regulator:profile.regulator||null,
+      licence_type:profile.licence||null,
+      group_structure:profile.group||null,
+      branch_count:Math.max(0,Number(profile.branches)||0),
+      business_activities:profile.activities||null,
+      customer_types:profile.customerTypes||null,
+      products_services:profile.products||null,
+      delivery_channels:profile.channels||null,
+      countries_of_operation:profile.countries.map(name=>EU_MEMBER_STATES.find(x=>x.name===name)?.code).filter((x):x is string=>Boolean(x)),
+      transaction_types:profile.transactions||null,
+      estimated_transaction_volume:profile.volume||null,
+      existing_aml_framework:profile.framework||null,
+      updated_by:user.id,
+      updated_at:new Date().toISOString()
+    };
+    const {error:profileError}=await supabase.from("organisation_profiles").upsert(payload,{onConflict:"organisation_id"});
+    if(profileError) throw profileError;
+
+    stage="Writing the audit event";
+    const {error:auditError}=await supabase.from("audit_events").insert({
+      organisation_id:id,
+      actor_id:user.id,
+      event_type:organisationId?"organisation_profile_updated":"organisation_created",
+      entity_type:"organisation_profile",
+      entity_id:id,
+      metadata:{profile_version:1}
+    });
+    if(auditError) throw auditError;
+
+    setSaved(true);
+    setErrors("");
+    setActive("Dashboard");
+  }catch(e){
+    const details=typeof e==="object"&&e!==null
+      ? e as {message?:unknown;details?:unknown;hint?:unknown;code?:unknown}
+      : null;
+    const message=e instanceof Error?e.message:
+      [details?.message,details?.details,details?.hint,details?.code?("Code: "+String(details.code)):null]
+        .filter(Boolean).map(String).join(" | ") || String(e);
+    setErrors(stage+": "+message);
+  }finally{
+    setSaving(false);
+  }
+};
  const title=active==="Dashboard"?"Compliance overview":active;
  const steps=["Entity details","Business profile","AML exposure","Review"];
  const field=(label:string,key:keyof Profile,placeholder="",required=false)=><label className="field"><span>{label}{required&&" *"}</span><input value={String(profile[key]??"")} placeholder={placeholder} onChange={e=>update(key,e.target.value)}/></label>;
