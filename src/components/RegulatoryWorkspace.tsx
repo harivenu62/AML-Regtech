@@ -110,6 +110,34 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
     if(active==="Approval Queue")void loadApprovalQueue();
   },[active,loadApprovalQueue]);
 
+  const openQueuedReview=async(review:any)=>{
+    if(!supabase||!organisationId||!userId)return;
+    setQueueBusy(review.id);setError("");setQueueNotice("");
+    try{
+      const {data:decisionRows,error:decisionError}=await supabase
+        .from("applicability_decisions").select("*")
+        .eq("review_id",review.id)
+        .eq("organisation_id",organisationId);
+      if(decisionError)throw decisionError;
+      const next:Record<string,{applicability_status:string;rationale:string}>={};
+      (decisionRows||[]).forEach((row:any)=>{
+        next[row.obligation_id]={
+          applicability_status:row.applicability_status,
+          rationale:row.rationale||""
+        };
+      });
+      setReviewId(review.id);
+      setReviewStatus(review.review_status);
+      setCanApprove(Boolean(["platform_admin","organisation_admin","cco"].includes(queueRole||"")&&review.reviewer_id!==userId));
+      setDrafts(next);
+      setActive("Applicability Review");
+    }catch(e){
+      setError(e instanceof Error?e.message:"Could not load the selected review details.");
+    }finally{
+      setQueueBusy(null);
+    }
+  };
+
   const approveQueuedReview=async(review:any)=>{
     if(!supabase||!userId)return;
     if(review.reviewer_id===userId){setError("You cannot approve a review that you submitted. A different authorised organisation administrator or CCO must approve it.");return;}
@@ -225,7 +253,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           <div><small>Your role</small><b>{queueRole}</b></div>
         </div>
         <p>Review the organisation profile and recorded applicability decisions before approving. Approval is an independent control and should only be granted after your review.</p>
-        <div className="decision-footer"><button className="primary" onClick={()=>setActive("Applicability Review")}>Open review and inspect decisions →</button></div>
+        <div className="decision-footer"><button className="primary" disabled={queueBusy===review.id} onClick={()=>openQueuedReview(review)}>{queueBusy===review.id?"Loading review…":"Open review and inspect decisions →"}</button></div>
         {review.reviewer_id===userId&&<p className="reg-note">You submitted this review. A second authorised user must approve it.</p>}
       </article>)}
     </>:active==="Regulatory Intelligence"?<>
