@@ -16,7 +16,8 @@ This repository (`harivenu62/AML-Regtech`) is the sole development repository. T
 - Supabase email authentication and persistent organisation profile integration (requires project configuration)
 - Profile persistence is implemented through Supabase PostgREST with the signed-in user's session and RLS
 - EU regulatory instrument register and source-linked AMLR obligations starter library
-- Organisation-scoped applicability reviews with rationale capture, submission lock, independent approval and audit events
+- Organisation-scoped applicability reviews with transactional submission, rationale capture, submission lock, independent approval queue and audit events
+- AML gap assessment workspace created only from an independently approved applicability review, covering control design, implementation, operating effectiveness, evidence, observations and remediation
 - EU-27 reference list, explicitly marked pending regulatory validation
 - Initial PostgreSQL schema and organisation-level row-level security (RLS) migrations for Supabase
 - Supabase setup guide at `docs/SUPABASE_SETUP.md`
@@ -50,11 +51,13 @@ See [Vercel deployment instructions](docs/VERCEL_DEPLOYMENT.md).
 
 ## Database foundation
 
-Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, and `004_regulatory_library_applicability.sql`.
+Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, `004_regulatory_library_applicability.sql`, `005_align_organisation_editor_permissions.sql`, `006_atomic_organisation_onboarding.sql`, and `007_gap_assessment_and_fast_submission.sql`.
 
 Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
 
-**Do not put a Supabase service-role key in frontend code.** The onboarding wizard is connected to Supabase for profile persistence, but it has not yet been integration-tested in the owner's project. Do not enter customer personal data or confidential AML evidence until the production security review is complete.
+**Do not put a Supabase service-role key in frontend code.** The onboarding wizard uses the authenticated onboarding RPC from Migration 006. The Applicability Review submission and Gap Assessment creation use the database functions from Migration 007. Complete live role-based and tenant-isolation tests in the owner's Supabase project. Do not enter customer personal data or confidential AML evidence until the production security review is complete.
+
+Gap Assessment is available only after the organisation's applicability review has been approved by a different authorised organisation administrator, CCO or platform administrator. The independent reviewer uses the **Approval Queue** navigation item, opens the submitted review to inspect its decisions and rationales, and approves from the detailed review screen. The original submitter cannot approve their own review.
 
 ## Next implementation phases
 
