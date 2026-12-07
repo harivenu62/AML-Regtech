@@ -51,13 +51,22 @@ See [Vercel deployment instructions](docs/VERCEL_DEPLOYMENT.md).
 
 ## Database foundation
 
-Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, `004_regulatory_library_applicability.sql`, `005_align_organisation_editor_permissions.sql`, `006_atomic_organisation_onboarding.sql`, and `007_gap_assessment_and_fast_submission.sql`.
+Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, `004_regulatory_library_applicability.sql`, `005_align_organisation_editor_permissions.sql`, `006_atomic_organisation_onboarding.sql`, and `007_gap_assessment_and_fast_submission.sql`, and `008_team_management_invitations.sql`.
 
 Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
 
 **Do not put a Supabase service-role key in frontend code.** The onboarding wizard uses the authenticated onboarding RPC from Migration 006. The Applicability Review submission and Gap Assessment creation use the database functions from Migration 007. Complete live role-based and tenant-isolation tests in the owner's Supabase project. Do not enter customer personal data or confidential AML evidence until the production security review is complete.
 
 Gap Assessment is available only after the organisation's applicability review has been approved by a different authorised organisation administrator, CCO or platform administrator. The independent reviewer uses the **Approval Queue** navigation item, opens the submitted review to inspect its decisions and rationales, and approves from the detailed review screen. The original submitter cannot approve their own review.
+
+### Organisation team management (Migration 008)
+
+- The first user who creates an organisation becomes its organisation administrator through the atomic onboarding function.
+- The **Team Management** page allows an organisation administrator to list members, invite employees, assign roles, review invitation states, revoke pending invitations and remove a user's organisation access.
+- Invitations are currently created as seven-day, copy-and-share links. The platform does not yet send invitation emails automatically; an administrator copies the link and sends it through an approved business channel.
+- An invitee signs in or registers using the exact invited email address, confirms that email, opens the link and explicitly accepts the invitation. The database checks the verified email and invitation status before adding the membership.
+- Membership role changes, invitations, removals and revocations are recorded in `audit_events`. The browser uses only the Supabase public/anon key; no service-role key is exposed.
+- Apply Migration 008 only after migrations 001–007, and test in a non-production Supabase project first. SMTP is still needed for Supabase account-confirmation emails, but not for the manual invitation-link workflow.
 
 ## Next implementation phases
 
