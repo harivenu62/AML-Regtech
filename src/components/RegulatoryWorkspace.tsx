@@ -32,6 +32,11 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   const [filter,setFilter]=useState("");
   const [domainFilter,setDomainFilter]=useState("all");
   const [submitBusy,setSubmitBusy]=useState(false);
+  const [pendingReviews,setPendingReviews]=useState<any[]>([]);
+  const [queueLoading,setQueueLoading]=useState(false);
+  const [queueRole,setQueueRole]=useState<string|null>(null);
+  const [queueBusy,setQueueBusy]=useState<string|null>(null);
+  const [queueNotice,setQueueNotice]=useState("");
 
   useEffect(()=>{
     let alive=true;
@@ -77,6 +82,47 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
     void loadReview();
     return ()=>{alive=false};
   },[organisationId,userId,obligations.length]);
+
+  const loadApprovalQueue=useCallback(async()=>{
+    if(!supabase||!organisationId||!userId)return;
+    setQueueLoading(true);setError("");setQueueNotice("");
+    try{
+      const {data:membership,error:membershipError}=await supabase
+        .from("organisation_members").select("role")
+        .eq("organisation_id",organisationId).eq("user_id",userId).maybeSingle();
+      if(membershipError)throw membershipError;
+      setQueueRole(membership?.role||null);
+      const {data,error:reviewError}=await supabase
+        .from("organisation_applicability_reviews")
+        .select("id,organisation_id,review_status,reviewer_id,reviewed_at,approved_by,approved_at,created_at,profile_snapshot,organisations(legal_name)")
+        .eq("organisation_id",organisationId)
+        .eq("review_status","pending_approval")
+        .order("reviewed_at",{ascending:true});
+      if(reviewError)throw reviewError;
+      setPendingReviews(data||[]);
+    }catch(e){
+      setError(e instanceof Error?e.message:"Could not load the independent approval queue.");
+    }finally{setQueueLoading(false);}
+  },[organisationId,userId]);
+
+  useEffect(()=>{
+    if(active==="Approval Queue")void loadApprovalQueue();
+  },[active,loadApprovalQueue]);
+
+  const approveQueuedReview=async(review:any)=>{
+    if(!supabase||!userId)return;
+    if(review.reviewer_id===userId){setError("You cannot approve a review that you submitted. A different authorised organisation administrator or CCO must approve it.");return;}
+    setQueueBusy(review.id);setError("");setQueueNotice("");
+    try{
+      const {error}=await supabase.rpc("approve_applicability_review",{p_review_id:review.id});
+      if(error)throw error;
+      setQueueNotice("Applicability review approved. It is now available for the gap assessment.");
+      setPendingReviews(prev=>prev.filter(item=>item.id!==review.id));
+      if(review.id===reviewId)setReviewStatus("approved");
+    }catch(e){
+      setError(e instanceof Error?e.message:"Could not approve the applicability review.");
+    }finally{setQueueBusy(null);}
+  };
 
   const filtered=useMemo(()=>obligations.filter(o=>{
     const text=(o.obligation_code+" "+o.article_reference+" "+o.title+" "+o.requirement_summary).toLowerCase();
@@ -127,25 +173,29 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
   };
 
   const submitReview=async()=>{
-    if(!supabase||!reviewId||!userId)return;
+    if(!supabase||!reviewId||!userId||!organisationId)return;
     const incomplete=obligations.filter(o=>(drafts[o.id]?.applicability_status||"pending_validation")==="pending_validation");
     if(incomplete.length){setError("Resolve every Pending validation decision before submission. Unresolved items must remain pending and be escalated separately; they are not confirmed or excluded.");return;}
-    if(Object.values(drafts).some(d=>!d.rationale.trim())){setError("Each decision needs a documented rationale.");return;}
-    setSubmitBusy(true);setError("");
+    if(obligations.some(o=>!drafts[o.id]?.rationale?.trim())){setError("Each decision needs a documented rationale.");return;}
+    setSubmitBusy(true);setError("");setQueueNotice("");
     try{
-      const reviewedAt=new Date().toISOString();
-      const rows=obligations.map(o=>{
-        const d=drafts[o.id];
-        return {review_id:reviewId,organisation_id:organisationId,obligation_id:o.id,applicability_status:d.applicability_status,rationale:d.rationale.trim(),decision_basis:"manual_assessment",reviewer_id:userId,reviewed_at:reviewedAt,updated_at:reviewedAt};
+      const rows=obligations.map(o=>({
+        obligation_id:o.id,
+        applicability_status:drafts[o.id].applicability_status,
+        rationale:drafts[o.id].rationale.trim()
+      }));
+      const {data,error}=await supabase.rpc("submit_applicability_review",{
+        p_review_id:reviewId,
+        p_decisions:rows
       });
-      const {error:decisionError}=await supabase.from("applicability_decisions").upsert(rows,{onConflict:"review_id,obligation_id"});
-      if(decisionError)throw decisionError;
-      const {error:reviewError}=await supabase.from("organisation_applicability_reviews").update({review_status:"pending_approval",reviewed_at:reviewedAt,updated_at:reviewedAt}).eq("id",reviewId);
-      if(reviewError)throw reviewError;
+      if(error)throw error;
+      if(data!==reviewId)throw new Error("The database did not confirm the submitted review ID.");
       setReviewStatus("pending_approval");
       setCanApprove(false);
-    }catch(e){setError(e instanceof Error?e.message:"Could not submit the applicability review for approval.");}
-    finally{setSubmitBusy(false);}
+      setQueueNotice("Review submitted successfully and is awaiting approval by a different authorised organisation administrator or CCO.");
+    }catch(e){
+      setError(e instanceof Error?e.message:"Could not submit the applicability review for approval.");
+    }finally{setSubmitBusy(false);}
   };
 
   const approveReview=async()=>{
@@ -159,7 +209,25 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
 
   const instrumentStatus=(s:string)=>s==="adopted_legislation"?"Adopted legislation":s.replace(/_/g," ");
   return <div className="reg-workspace">
-    {active==="Regulatory Intelligence"?<>
+    {active==="Approval Queue"?<>
+      <div className="reg-heading"><div><h2>Independent Approval Queue</h2><p>Review applicability assessments submitted by other members of this organisation.</p></div><span className="reg-count">{pendingReviews.length} awaiting approval</span></div>
+      <div className="reg-notice"><b>Who can approve?</b><span>Only a different user with the organisation_admin, cco or platform_admin role can approve a submitted review. The original reviewer cannot approve their own work.</span></div>
+      {!organisationId?<div className="reg-empty"><b>Organisation profile required</b><p>Sign in to an organisation workspace to view its approval queue.</p><button className="primary" onClick={onOpenProfile}>Open organisation profile</button></div>:
+      queueLoading?<div className="reg-empty"><b>Loading approval queue…</b><p>Checking pending reviews and your organisation role.</p></div>:
+      !["platform_admin","organisation_admin","cco"].includes(queueRole||"")?<div className="reg-empty"><b>Approval permission required</b><p>Your current organisation role is {queueRole||"not assigned"}. Ask an organisation administrator to assign you the CCO or organisation administrator role. You must also be a different user from the person who submitted the review.</p></div>:
+      pendingReviews.length===0?<div className="reg-empty"><b>No reviews awaiting your approval</b><p>When another authorised team member submits an applicability review, it will appear here.</p><button className="secondary" onClick={()=>void loadApprovalQueue()}>Refresh queue</button></div>:
+      pendingReviews.map(review=><article className="reg-card" key={review.id}>
+        <div className="reg-card-top"><div><span className="reg-code">REVIEW · {review.id.slice(0,8).toUpperCase()}</span><h3>{review.organisations?.legal_name||"Organisation applicability review"}</h3></div><span className="reg-status">Pending approval</span></div>
+        <div className="reg-facts">
+          <div><small>Submitted</small><b>{review.reviewed_at?new Date(review.reviewed_at).toLocaleString():"Not recorded"}</b></div>
+          <div><small>Reviewer user ID</small><b>{review.reviewer_id?.slice(0,8)||"Not recorded"}</b></div>
+          <div><small>Your role</small><b>{queueRole}</b></div>
+        </div>
+        <p>Review the organisation profile and recorded applicability decisions before approving. Approval is an independent control and should only be granted after your review.</p>
+        <div className="decision-footer"><button className="secondary" onClick={()=>setActive("Applicability Review")}>Open submitted review details</button><button className="primary" disabled={queueBusy===review.id||review.reviewer_id===userId} onClick={()=>approveQueuedReview(review)}>{queueBusy===review.id?"Approving…":"Approve review"}</button></div>
+        {review.reviewer_id===userId&&<p className="reg-note">You submitted this review. A second authorised user must approve it.</p>}
+      </article>)}
+    </>:active==="Regulatory Intelligence"?<>
       <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
       <div className="reg-notice"><b>Source and status discipline</b><span>Adopted legislation is separated from draft technical standards, consultations and guidance. A source-verified instrument does not automatically mean every downstream obligation or entity-specific application has been validated.</span></div>
       {loading?<p className="reg-muted">Loading regulatory instruments…</p>:instruments.map(item=><article className="reg-card" key={item.code}>
@@ -200,7 +268,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
         <div className="review-submit"><button className="primary" disabled={submitBusy||reviewStatus!=="in_progress"} onClick={submitReview}>{submitBusy?"Submitting…":"Submit completed review for approval"}</button><span>{reviewStatus==="approved"?"Approved by an authorised second reviewer.":reviewStatus==="pending_approval"?"Submitted and awaiting independent approver review.":reviewStatus!=="in_progress"?"This review is read-only.":"Pending decisions cannot be submitted as confirmed applicability."}</span>{reviewStatus==="pending_approval"&&canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}</div>
       </>}
     </>}
-    {error&&<div className="form-error">{error}</div>}
+    {error&&<div className="form-error">{error}</div>}{queueNotice&&<div className="form-success">{queueNotice}</div>}
     <p className="reg-footnote">Legal content and entity applicability must be reviewed by an appropriately qualified compliance/legal professional. This module is a compliance workflow tool, not a legal opinion or certification.</p>
   </div>;
 }
