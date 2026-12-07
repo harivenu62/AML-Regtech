@@ -251,7 +251,7 @@ begin
   select lower(u.email) into v_user_email
   from auth.users u
   where u.id = auth.uid()
-    and coalesce(u.email_confirmed_at, u.confirmed_at) is not null;
+    and u.email_confirmed_at is not null;
 
   if v_user_email is null then
     raise exception 'Confirm the invited email address before viewing this invitation'
@@ -294,7 +294,7 @@ begin
   select lower(u.email) into v_user_email
   from auth.users u
   where u.id = v_user_id
-    and coalesce(u.email_confirmed_at, u.confirmed_at) is not null;
+    and u.email_confirmed_at is not null;
 
   if v_user_email is null then
     raise exception 'Confirm the invited email address before accepting this invitation'
@@ -418,7 +418,7 @@ begin
     raise exception 'The selected role is not available' using errcode = '22023';
   end if;
 
-  if (p_role = 'organisation_admin' or v_target_role = 'organisation_admin')
+  if (p_role = 'organisation_admin' or v_target_role in ('organisation_admin','platform_admin'))
      and v_actor_role <> 'platform_admin' then
     raise exception 'Only a platform administrator can promote or demote an organisation administrator'
       using errcode = '42501';
