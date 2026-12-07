@@ -15,6 +15,8 @@ In Supabase Dashboard → SQL Editor, run the migrations in order:
 3. `supabase/migrations/003_harden_profile_permissions.sql`
 4. `supabase/migrations/004_regulatory_library_applicability.sql`
 5. `supabase/migrations/005_align_organisation_editor_permissions.sql`
+6. `supabase/migrations/006_atomic_organisation_onboarding.sql`
+7. `supabase/migrations/007_gap_assessment_and_fast_submission.sql`
 
 Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
 
@@ -56,11 +58,11 @@ For a hosted build, add the same variables to the hosting provider's environment
 
 ## Regulatory library module
 
-Migration 004 adds the EU instrument register, regulatory obligation domains, five article-level AMLR starter entries, and organisation-scoped applicability review/decision tables. It also adds audit-event triggers and a separate approval function. An applicability reviewer can submit a completed review for approval; a different user with the organisation_admin, cco or platform_admin role must approve it. The database prevents a reviewer from approving their own review and prevents decision edits after submission. The current starter set is limited and is not a complete EU AMLR obligations register. The instrument-level metadata and cited article summaries must be checked periodically. National implementation and entity-specific applicability require separate review.
+Migration 004 adds the EU instrument register, regulatory obligation domains, five article-level AMLR starter entries, and organisation-scoped applicability review/decision tables. It also adds audit-event triggers and a separate approval function. An applicability reviewer can submit a completed review for approval; a different user with the organisation_admin, cco or platform_admin role must approve it. The database prevents a reviewer from approving their own review and prevents decision edits after submission. The Approval Queue is available to a different user with the organisation_admin, cco or platform_admin role. The submitting user cannot approve their own review. Gap Assessment is available only after the applicability review is independently approved; it creates assessment items for Applicable and Potentially Applicable obligations. The current starter set is limited and is not a complete EU AMLR obligations register. The instrument-level metadata and cited article summaries must be checked periodically. National implementation and entity-specific applicability require separate review.
 
 ## Current limitations
 
-- Organisation profile persistence is wired to Supabase. Migration 005 aligns organisation-record update permission with the profile-editor roles used by Migration 003.
+- Organisation profile persistence is wired to Supabase. Migration 005 aligns organisation-record update permission with the profile-editor roles used by Migration 003. Migration 006 adds authenticated atomic organisation onboarding. Migration 007 adds a transactional applicability submission function, a separate approved-review-only gap assessment workflow, organisation-scoped gap assessment tables, and audit-event triggers.
 - The app loads the first organisation membership for the signed-in user; an organisation switcher and multi-organisation UX are not yet implemented.
 - Auth and database must be configured by the repository owner before live testing.
 - This is a development integration, not a security certification. Review RLS policies, email settings, rate limits, backups and audit retention before production.
