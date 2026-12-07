@@ -262,7 +262,7 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
           ?"You submitted this review. You can inspect your saved decisions, but this account cannot approve it. Sign in with a different authorised CCO or organisation administrator account."
           :"This review was submitted by another member. Open it to inspect the organisation profile, decisions and rationale before independent approval."}</p>
         <div className="decision-footer"><button className={review.reviewer_id===userId?"secondary":"primary"} disabled={queueBusy===review.id} onClick={()=>openQueuedReview(review)}>{queueBusy===review.id?"Loading review…":review.reviewer_id===userId?"View my submitted review →":"Review submission →"}</button></div>
-        {review.reviewer_id===userId&&<div className="reg-notice"><b>Action required from a second user</b><span>This item remains pending until a different user with the organisation_admin, cco or platform_admin role reviews and approves it. Do not try to approve it from this account.</span></div>}
+        {review.reviewer_id===userId&&<div className="reg-notice"><b>Action required from a second user</b><span>This item remains pending until a different user with the organisation_admin, cco or platform_admin role reviews and approves it. Do not try to approve it from this account. To continue testing, sign out and use the second authorised account.</span></div>}
       </article>)}
     </>:active==="Regulatory Intelligence"?<>
       <div className="reg-heading"><div><h2>Regulatory instrument register</h2><p>Primary EU AML instruments with official source links and clearly differentiated legal status.</p></div><span className="reg-count">{instruments.length} instruments</span></div>
@@ -306,9 +306,12 @@ export default function RegulatoryWorkspace({active,organisationId,profile,userI
         reviewStatus==="pending_approval"?<div className="review-submit review-state-panel">
           <div className="reg-notice"><b>Pending independent approval</b><span>{canApprove
             ?"You are viewing this as a different authorised reviewer. Inspect the organisation profile and every decision above, then approve only when satisfied."
-            ?"This is your submitted review. It is read-only and cannot be approved by this account. A different organisation administrator or CCO must sign in and complete the approval."
+            :"This is your submitted review. It is read-only and cannot be approved by this account. A different organisation administrator or CCO must sign in and complete the approval."
           }</span></div>
-          {canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}
+          <div className="decision-footer">
+            <button className="secondary" type="button" onClick={()=>setActive("Approval Queue")}>← Back to Approval Queue</button>
+            {canApprove&&<button className="primary" disabled={approveBusy} onClick={approveReview}>{approveBusy?"Approving…":"Approve review"}</button>}
+          </div>
         </div>:
         reviewStatus==="approved"?<div className="reg-notice"><b>Review approved</b><span>An authorised independent reviewer has approved this applicability review. The decisions are locked. You can proceed to Gap Assessment.</span><button className="primary" onClick={()=>setActive("Gap Assessment")}>Open Gap Assessment →</button></div>:
         <div className="reg-notice"><b>Review is read-only</b><span>This review is no longer accepting changes.</span></div>}
