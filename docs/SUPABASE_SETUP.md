@@ -17,6 +17,7 @@ In Supabase Dashboard → SQL Editor, run the migrations in order:
 5. `supabase/migrations/005_align_organisation_editor_permissions.sql`
 6. `supabase/migrations/006_atomic_organisation_onboarding.sql`
 7. `supabase/migrations/007_gap_assessment_and_fast_submission.sql`
+8. `supabase/migrations/008_team_management_invitations.sql`
 
 Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
 
@@ -46,6 +47,26 @@ VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 Restart the Vite development server after changing environment values.
 
 For a hosted build, add the same variables to the hosting provider's environment settings. These are public client configuration values. **Never use a Supabase service-role key in Vite or any browser bundle.**
+
+## 5. Organisation team management (Migration 008)
+
+Apply Migration 008 only after migrations 001–007. It creates the organisation invitation table and authenticated database functions for member listing, invitation creation and validation, invitation acceptance, role changes, member removal and invitation revocation. Membership changes are audit logged. Direct authenticated writes to the membership table are revoked so role changes must use the audited functions.
+
+The current invitation delivery method is **manual link sharing**:
+
+1. Sign in as the organisation administrator and open **Team Management**.
+2. Enter the employee's business email and select the role.
+3. Create the invitation link. It is valid for seven days.
+4. Copy the link and send it to the employee using an approved business communication channel.
+5. The employee opens the link and signs in or creates an account using the exact invited email address.
+6. The employee confirms that email, returns through the same link, checks the organisation and assigned role, and explicitly accepts.
+7. The new employee is added to the organisation. The administrator can then see the member and invitation status in Team Management.
+
+The invitation is bound to the invited email address; knowing the link alone is not enough. The email must be confirmed before the invitation can be viewed or accepted. A revoked, expired or already accepted link cannot be reused. A user who belongs to more than one organisation can switch between those workspaces from the organisation selector.
+
+**Email delivery limitation:** The platform currently does not send a separate invitation email. The administrator shares the generated link manually. Supabase email confirmation still requires Email Auth and the confirmation email configuration described below.
+
+Test the flow with two separate test accounts in a non-production project. Verify wrong-email rejection, unconfirmed-email rejection, expiry, revocation, role change, user removal, last-administrator protection, and that one organisation cannot see another organisation's members or invitations.
 
 ## 5. Test the first tenant workflow
 
