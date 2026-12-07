@@ -80,7 +80,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           options: {
             // Use the actual deployed host (or localhost during local development),
             // instead of Supabase's default localhost:3000 redirect.
-            emailRedirectTo: new URL("/", window.location.origin).toString(),
+            emailRedirectTo: new URL(window.location.pathname + window.location.search, window.location.origin).toString(),
           },
         });
         if (error) throw error;
@@ -112,7 +112,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.resend({
         type: "signup",
         email: email.trim(),
-        options: { emailRedirectTo: new URL("/", window.location.origin).toString() },
+        options: { emailRedirectTo: new URL(window.location.pathname + window.location.search, window.location.origin).toString() },
       });
       if (error) throw error;
       setMessage("A new confirmation email has been requested. Use the newest email and open its link on this website. Older links may no longer work.");
