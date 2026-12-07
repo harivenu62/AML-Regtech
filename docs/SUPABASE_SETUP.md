@@ -14,6 +14,7 @@ In Supabase Dashboard → SQL Editor, run the migrations in order:
 2. `supabase/migrations/002_add_business_sector.sql`
 3. `supabase/migrations/003_harden_profile_permissions.sql`
 4. `supabase/migrations/004_regulatory_library_applicability.sql`
+5. `supabase/migrations/005_align_organisation_editor_permissions.sql`
 
 Run and test these in a development project first. Do not apply to production without a review of the SQL, RLS policies and backup plan.
 
@@ -59,7 +60,7 @@ Migration 004 adds the EU instrument register, regulatory obligation domains, fi
 
 ## Current limitations
 
-- Organisation profile persistence is now wired to Supabase.
+- Organisation profile persistence is wired to Supabase. Migration 005 aligns organisation-record update permission with the profile-editor roles used by Migration 003.
 - The app loads the first organisation membership for the signed-in user; an organisation switcher and multi-organisation UX are not yet implemented.
 - Auth and database must be configured by the repository owner before live testing.
 - This is a development integration, not a security certification. Review RLS policies, email settings, rate limits, backups and audit retention before production.
