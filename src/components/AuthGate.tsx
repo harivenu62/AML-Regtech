@@ -16,6 +16,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [messageType, setMessageType] = useState<"error" | "success">("error");
   const [showResend, setShowResend] = useState(false);
   const [busy, setBusy] = useState(false);
+  const hasOrganisationInvite = new URLSearchParams(window.location.search).has("invite");
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -131,6 +132,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     <div className="brand-mark">A</div><div className="eyebrow">AML EUROPE REGTECH</div>
     <h1>{mode === "signin" ? "Sign in to your workspace" : "Create your account"}</h1>
     <p>Secure access to your AML compliance workspace.</p>
+    {hasOrganisationInvite&&<div className="auth-invite-notice">You have an organisation invitation. Sign in or create your account using the exact email address that received the invitation. The invitation will be checked after email confirmation.</div>}
     <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} /></label>
     <label className="field"><span>Password</span><input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} /></label>
     {message&&<div className={messageType==="success"?"form-success":"form-error"} role="status">{message}</div>}
