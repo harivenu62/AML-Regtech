@@ -13,13 +13,14 @@ This repository (`harivenu62/AML-Regtech`) is the sole development repository. T
 - Four-step organisation onboarding wizard
 - Entity, country, legal type, sector, regulator, licence, activity, products, customers, channels and operating-country fields
 - Profile review and basic required-field validation
-- Supabase email authentication and persistent organisation profile integration (requires project configuration)
+- Supabase email authentication, persistent organisation profiles and organisation-scoped team management (requires project configuration)
 - Profile persistence is implemented through Supabase PostgREST with the signed-in user's session and RLS
 - EU regulatory instrument register and source-linked AMLR obligations starter library
 - Organisation-scoped applicability reviews with transactional submission, rationale capture, submission lock, independent approval queue and audit events
 - AML gap assessment workspace created only from an independently approved applicability review, covering control design, implementation, operating effectiveness, evidence, observations and remediation
 - EU-27 reference list, explicitly marked pending regulatory validation
 - Initial PostgreSQL schema and organisation-level row-level security (RLS) migrations for Supabase
+- Team Management with seven-day invitation links, verified-email acceptance, role assignment, invitation revocation, member removal and organisation switching
 - Supabase setup guide at `docs/SUPABASE_SETUP.md`
 - GitHub Actions frontend build workflow
 
@@ -51,7 +52,7 @@ See [Vercel deployment instructions](docs/VERCEL_DEPLOYMENT.md).
 
 ## Database foundation
 
-Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, `004_regulatory_library_applicability.sql`, `005_align_organisation_editor_permissions.sql`, `006_atomic_organisation_onboarding.sql`, and `007_gap_assessment_and_fast_submission.sql`, and `008_team_management_invitations.sql`.
+Apply the migrations in order: `001_initial_schema.sql`, `002_add_business_sector.sql`, `003_harden_profile_permissions.sql`, `004_regulatory_library_applicability.sql`, `005_align_organisation_editor_permissions.sql`, `006_atomic_organisation_onboarding.sql`, , `007_gap_assessment_and_fast_submission.sql`, and `008_team_management_invitations.sql`.
 
 Apply it only to a configured Supabase project with Auth enabled. The migration creates organisations, memberships, organisation profiles and audit events, with RLS policies. Review and test the migration in a non-production environment before use.
 
