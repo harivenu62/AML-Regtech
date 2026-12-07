@@ -137,6 +137,8 @@ export default function App(){
 
     setSaved(true);
     setErrors("");
+    // Refresh the creator's membership and role after atomic organisation onboarding.
+    if(id) await loadWorkspace(id);
     setActive("Dashboard");
   }catch(e){
     const details=typeof e==="object"&&e!==null
