@@ -35,6 +35,12 @@ create index if not exists organisation_invitations_org_created_idx
 alter table public.organisation_invitations enable row level security;
 revoke all on public.organisation_invitations from anon, authenticated;
 
+-- Membership reads are allowed through the existing member-scoped SELECT policy.
+-- All writes must use the audited, role-checked functions below.
+drop policy if exists "admins manage membership" on public.organisation_members;
+revoke insert, update, delete on public.organisation_members from anon, authenticated;
+grant select on public.organisation_members to authenticated;
+
 -- Return the organisation's member directory to authorised team administrators only.
 create or replace function public.list_organisation_members(p_organisation_id uuid)
 returns table (
