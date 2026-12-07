@@ -111,7 +111,7 @@ export default function GapAssessmentWorkspace({
       const obligationMap=new Map((obligations||[]).map((o:any)=>[o.id,o]));
       setItems(rawItems.map(item=>{
         const o=obligationMap.get(item.obligation_id) as any;
-        return {...item,...o,domain_title:o?domainMap.get(o.domain_code)||o.domain_code:""};
+        return {...o,...item,domain_title:o?domainMap.get(o.domain_code)||o.domain_code:""};
       }));
     }catch(e){
       setError(e instanceof Error?e.message:"Could not load the gap assessment.");
