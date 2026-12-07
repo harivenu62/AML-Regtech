@@ -7,6 +7,7 @@ type RegulatoryWorkspaceProps = {
   profile: any;
   userId: string | undefined;
   onOpenProfile: () => void;
+  setActive: (page: string) => void;
 };
 
 const statusLabels: Record<string,string> = {
@@ -16,7 +17,7 @@ const statusLabels: Record<string,string> = {
   pending_validation: "Pending validation"
 };
 
-export default function RegulatoryWorkspace({active,organisationId,profile,userId,onOpenProfile}:RegulatoryWorkspaceProps) {
+export default function RegulatoryWorkspace({active,organisationId,profile,userId,onOpenProfile,setActive}:RegulatoryWorkspaceProps) {
   const [obligations,setObligations]=useState<any[]>([]);
   const [instruments,setInstruments]=useState<any[]>([]);
   const [domains,setDomains]=useState<any[]>([]);
