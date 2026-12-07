@@ -396,7 +396,7 @@ begin
       using errcode = '42501';
   end if;
 
-  if p_role not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
+  if coalesce(p_role,'') not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
     raise exception 'The selected role is not available' using errcode = '22023';
   end if;
 
@@ -470,7 +470,7 @@ begin
     raise exception 'Organisation member was not found' using errcode = 'P0002';
   end if;
 
-  if v_actor_role not in ('organisation_admin','platform_admin') then
+  if coalesce(v_actor_role,'') not in ('organisation_admin','platform_admin') then
     raise exception 'Only an organisation administrator can remove team members'
       using errcode = '42501';
   end if;
