@@ -2,17 +2,10 @@
 -- Apply after migrations 001-006.
 
 -- Ensure composite organisation-safe references for gap assessment items.
-do $
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'applicability_decisions_id_org_unique'
-      and conrelid = 'public.applicability_decisions'::regclass
-  ) then
-    alter table public.applicability_decisions
-      add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
-  end if;
-end $;
+alter table public.applicability_decisions
+  add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
+
+
 
 create table if not exists public.organisation_gap_assessments (
   id uuid primary key default gen_random_uuid(),
