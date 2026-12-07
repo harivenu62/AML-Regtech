@@ -38,7 +38,7 @@ revoke all on public.organisation_invitations from anon, authenticated;
 -- Membership reads are allowed through the existing member-scoped SELECT policy.
 -- All writes must use the audited, role-checked functions below.
 drop policy if exists "admins manage membership" on public.organisation_members;
-revoke insert, update, delete on public.organisation_members from anon, authenticated;
+revoke insert, update, delete on public.organisation_members from public, anon, authenticated;
 grant select on public.organisation_members to authenticated;
 
 -- Return the organisation's member directory to authorised team administrators only.
@@ -164,11 +164,6 @@ begin
   if coalesce(p_role,'') not in ('organisation_admin','cco','mlro','compliance_analyst','aml_auditor','aml_consultant','read_only_reviewer') then
     raise exception 'The selected role is not available for organisation invitations'
       using errcode = '22023';
-  end if;
-
-  if p_role = 'organisation_admin' and v_actor_role <> 'platform_admin' then
-    raise exception 'Only a platform administrator can invite another organisation administrator'
-      using errcode = '42501';
   end if;
 
   select u.id into v_existing_user_id
@@ -418,9 +413,8 @@ begin
     raise exception 'The selected role is not available' using errcode = '22023';
   end if;
 
-  if (p_role = 'organisation_admin' or v_target_role in ('organisation_admin','platform_admin'))
-     and v_actor_role <> 'platform_admin' then
-    raise exception 'Only a platform administrator can promote or demote an organisation administrator'
+  if v_target_role = 'platform_admin' and v_actor_role <> 'platform_admin' then
+    raise exception 'Only a platform administrator can change another platform administrator'
       using errcode = '42501';
   end if;
 
@@ -486,8 +480,8 @@ begin
       using errcode = '42501';
   end if;
 
-  if v_target_role in ('organisation_admin','platform_admin') and v_actor_role <> 'platform_admin' then
-    raise exception 'Only a platform administrator can remove another organisation administrator'
+  if v_target_role = 'platform_admin' and v_actor_role <> 'platform_admin' then
+    raise exception 'Only a platform administrator can remove another platform administrator'
       using errcode = '42501';
   end if;
 
