@@ -1,9 +1,19 @@
 -- AML Europe RegTech: gap assessment workflow and atomic applicability submission.
--- Apply after migrations 001-006.
+-- Apply after migrations 001-006. The constraint check is safe to repeat; tables are created IF NOT EXISTS and functions are CREATE OR REPLACE.
 
 -- Ensure composite organisation-safe references for gap assessment items.
-alter table public.applicability_decisions
-  add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
+do $do$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'applicability_decisions_id_org_unique'
+      and conrelid = 'public.applicability_decisions'::regclass
+  ) then
+    alter table public.applicability_decisions
+      add constraint applicability_decisions_id_org_unique unique (id, organisation_id);
+  end if;
+end;
+$do$;
 
 
 
